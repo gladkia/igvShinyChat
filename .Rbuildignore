@@ -1,6 +1,9 @@
 ^.*\.Rproj$
 ^\.Rproj\.user$
 ^\.hermes-qwen-allowed$
+^\.hermes$
 ^\.github$
 ^CLAUDE\.md$
 ^AGENTS\.md$
+^BRIEF\.md$
+^HERMES_REPORT\.md$

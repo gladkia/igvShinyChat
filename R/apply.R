@@ -1,0 +1,165 @@
+#' Apply validated actions to an igvShiny browser
+#'
+#' Plans the calls with .planActions (zoom and pan arithmetic in R), then
+#' calls the exported igvShiny functions. Track loads go through igvShiny's
+#' URL loaders, keyed by track type; types without a URL loader (e.g.
+#' variant, whose loader takes data rather than a URL) become unsupported.
+#' Returns the text the chat panel shows: the clarify or unsupported
+#' messages, or a short confirmation of what was done.
+#'
+#' @param actions List of validated action lists.
+#' @param session The Shiny session.
+#' @param igvId The igvShiny widget's outputId (HTML element id).
+#' @param state Browser state list; its \code{locus} is the window zoom and
+#'   pan operate on.
+#' @param tracks Data frame of available tracks (name, type, url), or NULL.
+#' @param loaded Reactive value holding the list of tracks this chat loaded;
+#'   updated in place after load and remove actions.
+#' @return Character scalar, the message to show in the chat.
+#' @noRd
+.applyActions <- function(actions, session, igvId, state, tracks = NULL, loaded = NULL) {
+    planned <- .planActions(actions, state)
+    notes <- character(0L)
+    loadedTracks <- state[["loaded_tracks"]]
+    if (is.null(loadedTracks)) {
+        loadedTracks <- list()
+    }
+    for (a in planned) {
+        res <- .applyOne(a, session, igvId, tracks, loadedTracks)
+        loadedTracks <- res[["loaded"]]
+        notes <- c(notes, res[["note"]])
+    }
+    if (!is.null(loaded)) {
+        loaded(loadedTracks)
+    }
+    paste(notes, collapse = "\n")
+}
+
+#' Apply one planned action
+#'
+#' @param a A planned action list (zoom/pan already resolved).
+#' @param session The Shiny session.
+#' @param igvId Widget outputId.
+#' @param tracks Available-tracks data frame or NULL.
+#' @param loadedTracks List of tracks loaded by this chat so far.
+#' @return List with the updated loaded list and the note to show.
+#' @noRd
+.applyOne <- function(a, session, igvId, tracks, loadedTracks) {
+    name <- a[["action"]]
+    note <- NULL
+    if (identical(name, "showGenomicRegion")) {
+        igvShiny::showGenomicRegion(session, igvId, a[["region"]])
+        note <- sprintf("Showing %s.", a[["region"]])
+    } else if (identical(name, "loadTrack")) {
+        res <- .loadTrackAction(a, session, igvId, tracks)
+        note <- res[["note"]]
+        if (isTRUE(res[["ok"]])) {
+            loadedTracks <- .addLoaded(loadedTracks, res[["track"]])
+        }
+    } else if (identical(name, "removeTracksByName")) {
+        nms <- a[["trackNames"]]
+        igvShiny::removeTracksByName(session, igvId, nms)
+        loadedTracks <- Filter(function(tr) !(tr[["name"]] %in% nms), loadedTracks)
+        note <- sprintf("Removed %s.", toString(nms))
+    } else if (identical(name, "removeUserAddedTracks")) {
+        igvShiny::removeUserAddedTracks(session, igvId)
+        loadedTracks <- list()
+        note <- "Removed all tracks added in this chat."
+    } else if (identical(name, "clarify") || identical(name, "unsupported")) {
+        note <- a[["message"]]
+    }
+    list(loaded = loadedTracks, note = note)
+}
+
+#' Load one track through the right igvShiny URL loader
+#'
+#' @param a A validated loadTrack action.
+#' @param session The Shiny session.
+#' @param igvId Widget outputId.
+#' @param tracks Available-tracks data frame or NULL.
+#' @return List with ok (logical), track (list with name and type) and note.
+#' @noRd
+.loadTrackAction <- function(a, session, igvId, tracks) {
+    name <- a[["name"]]
+    url <- a[["url"]]
+    type <- NULL
+    if (!is.null(tracks) && name %in% tracks[["name"]]) {
+        row <- which(tracks[["name"]] == name)[[1L]]
+        type <- as.character(tracks[["type"]][[row]])
+        if (is.null(url)) {
+            url <- as.character(tracks[["url"]][[row]])
+        }
+    }
+    if (is.null(type)) {
+        type <- .typeFromUrl(url)
+    }
+    ok <- tryCatch({
+        .dispatchLoad(type, session, igvId, name, url)
+        TRUE
+    }, error = function(e) FALSE)
+    if (isTRUE(ok)) {
+        return(list(ok = TRUE, track = list(name = name, type = type),
+            note = sprintf("Loaded %s.", name)))
+    }
+    list(ok = FALSE, track = NULL,
+        note = sprintf("Tracks of type \"%s\" cannot be loaded from a URL in igvShiny.", type))
+}
+
+#' Dispatch a track load to the igvShiny URL loader for its type
+#'
+#' Types without a URL-based exported loader (variant, annotation, ...)
+#' raise an error, which the caller turns into an unsupported message.
+#'
+#' @param type Track type string.
+#' @param session The Shiny session.
+#' @param igvId Widget outputId.
+#' @param name Track name.
+#' @param url Track URL.
+#' @return Invisible NULL; throws for unsupported types.
+#' @noRd
+.dispatchLoad <- function(type, session, igvId, name, url) {
+    if (identical(type, "alignment")) {
+        igvShiny::loadBamTrackFromURL(session, igvId, trackName = name,
+            bamURL = url, indexURL = paste0(url, ".bai"))
+    } else if (identical(type, "cram")) {
+        igvShiny::loadCramTrackFromURL(session, igvId, trackName = name,
+            cramURL = url, indexURL = paste0(url, ".crai"))
+    } else if (identical(type, "bedgraph")) {
+        igvShiny::loadBedGraphTrackFromURL(session, igvId, trackName = name, url = url)
+    } else if (identical(type, "gff3")) {
+        igvShiny::loadGFF3TrackFromURL(session, igvId, trackName = name,
+            gff3URL = url, indexURL = paste0(url, ".tbi"))
+    } else if (identical(type, "junction")) {
+        igvShiny::loadSpliceJunctionTrackFromURL(session, igvId, trackName = name, url = url)
+    } else {
+        stop(sprintf("no URL loader for track type \"%s\"", type))
+    }
+    invisible(NULL)
+}
+
+#' Guess a track type from a user-supplied URL's extension
+#'
+#' @param url Character scalar or NULL.
+#' @return Type string, or "unknown".
+#' @noRd
+.typeFromUrl <- function(url) {
+    if (!.isString(url)) {
+        return("unknown")
+    }
+    ext <- tolower(tools::file_ext(sub("[?#].*$", "", url)))
+    types <- c(bam = "alignment", cram = "cram", bedgraph = "bedgraph",
+        bg = "bedgraph", bw = "bedgraph", bigwig = "bedgraph",
+        gff3 = "gff3", gff = "gff3", junction = "junction")
+    if (ext %in% names(types)) unname(types[[ext]]) else "unknown"
+}
+
+#' Add a track to the loaded list, replacing any same-named entry
+#'
+#' @param loaded List of track lists.
+#' @param track A track list with name and type.
+#' @return Updated list.
+#' @noRd
+.addLoaded <- function(loaded, track) {
+    loaded <- Filter(function(tr) !identical(tr[["name"]], track[["name"]]), loaded)
+    c(loaded, list(track))
+}

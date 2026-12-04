@@ -1,0 +1,26 @@
+{
+  "A": {
+    "genome": "hg38",
+    "locus": "chr1:155,000,000-155,010,000",
+    "loaded_tracks": [
+      {"name": "tumor.bam", "type": "alignment"},
+      {"name": "coverage_A", "type": "bedgraph"},
+      {"name": "coverage_B", "type": "bedgraph"}
+    ],
+    "available_tracks": [
+      {"name": "normal.bam", "type": "alignment", "url": "https://data.example.org/normal.bam"},
+      {"name": "variants.vcf", "type": "variant", "url": "https://data.example.org/variants.vcf"},
+      {"name": "genes.bed", "type": "annotation", "url": "https://data.example.org/genes.bed"}
+    ]
+  },
+  "B": {
+    "genome": "hg38",
+    "locus": "chr17:43,044,295-43,125,364",
+    "loaded_tracks": [],
+    "available_tracks": [
+      {"name": "sample1.bam", "type": "alignment", "url": "https://data.example.org/sample1.bam"},
+      {"name": "sample2.bam", "type": "alignment", "url": "https://data.example.org/sample2.bam"},
+      {"name": "sample3.bam", "type": "alignment", "url": "https://data.example.org/sample3.bam"}
+    ]
+  }
+}

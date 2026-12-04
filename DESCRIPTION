@@ -1,6 +1,6 @@
 Package: igvShinyChat
 Title: Natural-Language Navigation for igvShiny Genome Browsers
-Version: 0.0.1
+Version: 0.1.0
 Date: 2026-12-04
 Authors@R: person("Arkadiusz", "Gladki", role = c("aut", "cre"),
     email = "gladki.arkadiusz@gmail.com",
@@ -13,8 +13,13 @@ Description: A chat panel for Shiny apps that embed an 'igvShiny' genome
 License: MIT + file LICENSE
 Encoding: UTF-8
 Imports:
-    igvShiny
+    igvShiny,
+    shiny,
+    ellmer,
+    shinychat,
+    jsonlite
 Suggests:
     testthat (>= 3.0.0)
 Config/testthat/edition: 3
 biocViews: Visualization, GenomeBrowsers, ShinyApps
+Config/roxygen2/version: 8.1.1
