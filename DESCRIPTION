@@ -3,7 +3,8 @@ Title: Natural-Language Navigation for igvShiny Genome Browsers
 Version: 0.0.1
 Date: 2026-12-04
 Authors@R: person("Arkadiusz", "Gladki", role = c("aut", "cre"),
-    email = "arkadiusz.gladki@gmail.com")
+    email = "gladki.arkadiusz@gmail.com",
+    comment = c(ORCID = "0000-0002-7059-6378"))
 Description: A chat panel for Shiny apps that embed an 'igvShiny' genome
     browser. Requests in plain language ("zoom in on BRCA1", "load the
     second sample") become validated 'igvShiny' calls. Works with any
