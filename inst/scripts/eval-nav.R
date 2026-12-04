@@ -158,10 +158,12 @@ if (sys.nframe() == 0L) {
         cat(sprintf("eval-nav: real chat at %s (%s), temperature 0\n", baseUrl, model))
     }
 
-    session <- chat$clone()
-    session$set_system_prompt(systemPrompt())
     totals <- c(PASS = 0L, PARTIAL = 0L, FAIL = 0L)
     for (case in cases) {
+        # a fresh conversation per case: cases are independent, and history from an earlier
+        # case (e.g. a track loaded in N09) must not leak into the next one
+        session <- chat$clone()
+        session$set_system_prompt(systemPrompt())
         state <- states[[case$state]]
         tracks <- stateTracks(state)
         want <- goldenApplied(case, state)
