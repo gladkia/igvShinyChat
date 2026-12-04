@@ -2,8 +2,7 @@
 #'
 #' Plans the calls with .planActions (zoom and pan arithmetic in R), then
 #' calls the exported igvShiny functions. Track loads go through igvShiny's
-#' URL loaders, keyed by track type; types without a URL loader (e.g.
-#' variant, whose loader takes data rather than a URL) become unsupported.
+#' URL loaders, keyed by track type; types without one become unsupported.
 #' Returns the text the chat panel shows: the clarify or unsupported
 #' messages, or a short confirmation of what was done.
 #'
@@ -112,7 +111,7 @@
 
 #' Dispatch a track load to the igvShiny URL loader for its type
 #'
-#' Types without a URL-based exported loader (variant, annotation, ...)
+#' Types without a URL-based exported loader (annotation, ...)
 #' raise an error, which the caller turns into an unsupported message.
 #'
 #' @param type Track type string.
@@ -136,6 +135,14 @@
             gff3URL = url, indexURL = paste0(url, ".tbi"))
     } else if (identical(type, "junction")) {
         igvShiny::loadSpliceJunctionTrackFromURL(session, igvId, trackName = name, url = url)
+    } else if (identical(type, "variant")) {
+        cfg <- list(name = name, url = url, type = "variant", format = "vcf")
+        if (grepl("\\.gz$", url)) {
+            cfg[["indexURL"]] <- paste0(url, ".tbi")
+        } else {
+            cfg[["indexed"]] <- FALSE
+        }
+        igvShiny::loadTrack(session, igvId, cfg)
     } else {
         stop(sprintf("no URL loader for track type \"%s\"", type))
     }
@@ -151,10 +158,11 @@
     if (!.isString(url)) {
         return("unknown")
     }
-    ext <- tolower(tools::file_ext(sub("[?#].*$", "", url)))
+    path <- sub("\\.gz$", "", tolower(sub("[?#].*$", "", url)))
+    ext <- tools::file_ext(path)
     types <- c(bam = "alignment", cram = "cram", bedgraph = "bedgraph",
         bg = "bedgraph", bw = "bedgraph", bigwig = "bedgraph",
-        gff3 = "gff3", gff = "gff3", junction = "junction")
+        gff3 = "gff3", gff = "gff3", junction = "junction", vcf = "variant")
     if (ext %in% names(types)) unname(types[[ext]]) else "unknown"
 }
 

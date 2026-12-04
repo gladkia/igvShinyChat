@@ -42,7 +42,7 @@ test_that("P1.3: an applied cannot-be-loaded note caps the score at PARTIAL", {
 test_that("P1.3: applyMocked reports the note and the igvShiny calls", {
     state <- fixtureStates()[["A"]]
     tracks <- evalEnv$stateTracks(state)
-    actions <- list(list(action = "loadTrack", name = "variants.vcf"))
+    actions <- list(list(action = "loadTrack", name = "genes.bed"))
     res <- evalEnv$applyMocked(actions, state, tracks)
     expect_match(res$note, "cannot be loaded")
     expect_length(res$calls, 0L)

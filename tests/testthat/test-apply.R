@@ -110,12 +110,29 @@ test_that("apply: bedgraph and explicit-URL loads use the right loaders", {
 test_that("apply: types without a URL loader become unsupported", {
     session <- recordingSession()
     state <- list(locus = NULL, loaded_tracks = list())
-    note <- .applyActions(list(list(action = "loadTrack", name = "variants.vcf")),
-        session, "igv", state, tracksA())
-    expect_match(note, "cannot be loaded from a URL")
     note <- .applyActions(list(list(action = "loadTrack", name = "genes.bed")),
         session, "igv", state, tracksA())
     expect_match(note, "cannot be loaded from a URL")
+})
+
+test_that("apply: a VCF loads by url, with an index only when gzipped", {
+    sent <- list()
+    local_mocked_bindings(
+        loadTrack = function(session, id, track, ...) {
+            sent <<- c(sent, list(track))
+        },
+        .package = "igvShiny"
+    )
+    session <- recordingSession()
+    state <- list(locus = NULL, loaded_tracks = list())
+    note <- .applyActions(list(
+        list(action = "loadTrack", name = "variants.vcf"),
+        list(action = "loadTrack", name = "v2", url = "https://x.org/b.vcf.gz")),
+        session, "igv", state, tracksA())
+    expect_match(note, "Loaded variants.vcf.", fixed = TRUE)
+    expect_identical(sent[[1L]]$type, "variant")
+    expect_false(sent[[1L]]$indexed)
+    expect_identical(sent[[2L]]$indexURL, "https://x.org/b.vcf.gz.tbi")
 })
 
 test_that("apply: removals call igvShiny and update the loaded list", {

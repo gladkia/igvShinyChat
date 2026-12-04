@@ -39,8 +39,9 @@ igvChatUI <- function(id) {
 #'   cloned once per session, so concurrent users do not share history.
 #' @param tracks Optional data frame of tracks the user may load by name,
 #'   with columns \code{name}, \code{type} and \code{url}. Types map to
-#'   igvShiny's URL loaders: alignment (BAM), cram, bedgraph, gff3, junction.
-#'   Types without a URL loader (e.g. variant) are reported as unsupported.
+#'   igvShiny's URL loaders: alignment (BAM), cram, bedgraph, gff3, junction,
+#'   variant (VCF; a \code{.vcf.gz} needs its \code{.tbi} next to it).
+#'   Types without a URL loader (e.g. annotation) are reported as unsupported.
 #' @param session The Shiny session; defaults to the current reactive domain.
 #' @param genome Optional genome id (e.g. "hg38") reported to the model as
 #'   part of the browser state. igvShiny does not expose the widget's genome
