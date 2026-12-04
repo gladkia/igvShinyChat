@@ -1,0 +1,3 @@
+Opt-in for hermes-qwen (cloud model, Alibaba Token Plan): this repo holds only code written to
+become public open source (igvShiny companion package), no data, no secrets, no third-party
+material. Private only until first release. Decision: Arek, 2026-12-04.

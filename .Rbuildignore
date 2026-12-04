@@ -1,0 +1,6 @@
+^.*\.Rproj$
+^\.Rproj\.user$
+^\.hermes-qwen-allowed$
+^\.github$
+^CLAUDE\.md$
+^AGENTS\.md$

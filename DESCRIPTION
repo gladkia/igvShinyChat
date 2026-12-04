@@ -1,0 +1,19 @@
+Package: igvShinyChat
+Title: Natural-Language Navigation for igvShiny Genome Browsers
+Version: 0.0.1
+Date: 2026-12-04
+Authors@R: person("Arkadiusz", "Gladki", role = c("aut", "cre"),
+    email = "arkadiusz.gladki@gmail.com")
+Description: A chat panel for Shiny apps that embed an 'igvShiny' genome
+    browser. Requests in plain language ("zoom in on BRCA1", "load the
+    second sample") become validated 'igvShiny' calls. Works with any
+    model 'ellmer' can reach, including a local one, so no data has to
+    leave the host.
+License: MIT + file LICENSE
+Encoding: UTF-8
+Imports:
+    igvShiny
+Suggests:
+    testthat (>= 3.0.0)
+Config/testthat/edition: 3
+biocViews: Visualization, GenomeBrowsers, ShinyApps
