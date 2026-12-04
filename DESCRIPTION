@@ -13,7 +13,7 @@ Description: A chat panel for Shiny apps that embed an 'igvShiny' genome
 License: MIT + file LICENSE
 Encoding: UTF-8
 Imports:
-    igvShiny,
+    igvShiny (>= 1.10.0),
     shiny,
     ellmer,
     shinychat,
