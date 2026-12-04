@@ -39,45 +39,19 @@
     list(now = actions, pending = list())
 }
 
-#' The last jump of a request, when it goes by name
+#' Does a request leave the browser at coordinates computed in R?
 #'
-#' @param actions Actions about to be applied.
-#' @param from Locus the browser shows before they run.
-#' @return List with \code{region} and \code{from}, or NULL when the last
-#'   jump (if any) goes to explicit coordinates.
+#' @param actions Actions applied now.
+#' @return TRUE when the last move is a zoom, a pan or a jump to
+#'   "chr:start-end"; FALSE for a jump by name or no move at all.
 #' @noRd
-.lastNamedJump <- function(actions, from) {
+.endsAtCoordinates <- function(actions) {
     moves <- c("showGenomicRegion", "zoom", "pan")
-    jumps <- Filter(function(a) a[["action"]] %in% moves, actions)
-    if (length(jumps) == 0L) {
-        return(NULL)
+    i <- Position(function(a) a[["action"]] %in% moves, actions, right = TRUE)
+    if (is.na(i)) {
+        return(FALSE)
     }
-    last <- jumps[[length(jumps)]]
-    if (!identical(last[["action"]], "showGenomicRegion") ||
-        !is.null(.parseLocus(last[["region"]]))) {
-        return(NULL)
-    }
-    list(region = last[["region"]], from = from)
-}
-
-#' Replace a jump to where the browser already is by its coordinates
-#'
-#' igvShiny sends no locus event for such a jump, so a zoom waiting for one
-#' would expire. Only the first jump can start from the current locus.
-#'
-#' @param actions List of validated action lists.
-#' @param windows Named list: upper-case region name to reported window.
-#' @param locus Locus the browser shows now.
-#' @return The actions, with the first jump's region replaced if it applies.
-#' @noRd
-.resolveCurrentJump <- function(actions, windows, locus) {
-    i <- Position(function(a) identical(a[["action"]], "showGenomicRegion"),
-        actions)
-    if (!is.na(i)) {
-        known <- windows[[toupper(actions[[i]][["region"]])]]
-        if (!is.null(known) && identical(known, locus)) {
-            actions[[i]][["region"]] <- known
-        }
-    }
-    actions
+    last <- actions[[i]]
+    !identical(last[["action"]], "showGenomicRegion") ||
+        !is.null(.parseLocus(last[["region"]]))
 }

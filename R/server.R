@@ -92,11 +92,6 @@ igvChatServer <- function(id, igvId, chat, tracks = NULL,
     # carries its own deadline token so an expired timer cannot drop a newer
     # request's pending actions.
     pending <- shiny::reactiveVal(NULL)
-    # The latest jump by name (region, locus before it), and the window each
-    # name resolved to. igvShiny reports a locus only when it changes, so a
-    # jump to where the browser already is never produces an event.
-    jump <- NULL
-    windows <- list()
     browserState <- function() {
         list(
             genome = genome,
@@ -116,12 +111,12 @@ igvChatServer <- function(id, igvId, chat, tracks = NULL,
     runActions <- function(actions) {
         state <- browserState()
         parts <- .splitPending(actions)
-        if (length(parts$pending) > 0L) {
-            actions <- .resolveCurrentJump(actions, windows, state$locus)
-            parts <- .splitPending(actions)
-        }
-        jump <<- .lastNamedJump(parts$now, state$locus)
         note <- .applyActions(parts$now, session, igvId, state, tracks, loaded)
+        if (.endsAtCoordinates(parts$now)) {
+            # igvShiny reports no locus event after a jump to coordinates, so
+            # the next zoom would start from the old window: ask for it.
+            igvShiny::getGenomicRegion(session, igvId)
+        }
         if (length(parts$pending) > 0L) {
             token <- new.env(parent = emptyenv())
             pending(list(actions = parts$pending, token = token))
@@ -187,17 +182,13 @@ igvChatServer <- function(id, igvId, chat, tracks = NULL,
     # root session; .currentLocus picks the first one that carries a value.
     root <- session$rootScope()
     shiny::observeEvent(.locusSignal(root, igvId), {
-        locus <- .currentLocus(session$input, igvId, session)
-        if (is.null(jump) || is.null(.parseLocus(locus)) ||
-            identical(locus, jump$from)) {
-            # Not a window yet, or the locus from before the jump repeated
-            # (a module gets every event twice): keep waiting.
-            return()
-        }
-        windows[[toupper(jump$region)]] <<- locus
-        jump <<- NULL
         entry <- pending()
         if (is.null(entry)) {
+            return()
+        }
+        locus <- .currentLocus(session$input, igvId, session)
+        if (is.null(.parseLocus(locus))) {
+            # A gene symbol or whole chromosome: keep waiting for the window.
             return()
         }
         pending(NULL)

@@ -153,29 +153,26 @@ test_that("module: pending zoom reads the module-scoped locus event", {
     })
 })
 
-test_that("zoom after a jump to the gene already shown needs no locus event", {
+test_that("the new window is requested after coordinates, not after a name", {
     env <- new.env()
     mockIgv(env)
     captureChat(env)
-    chat <- fakeChat(list(
-        "go to TP53" = list(actions = list(
-            list(action = "showGenomicRegion", region = "TP53"))),
-        "go to TP53, zoom out 3x" = list(actions = list(
-            list(action = "showGenomicRegion", region = "TP53"),
-            list(action = "zoom", direction = "out", factor = 3)))))
+    env$asked <- 0L
+    testthat::local_mocked_bindings(
+        getGenomicRegion = function(session, id) env$asked <- env$asked + 1L,
+        .package = "igvShiny")
     app <- shiny::shinyApp(
         ui = shiny::fluidPage(),
         server = function(input, output, session) {
-            igvChatServer("nav", igvId = "igv", chat = chat)
+            igvChatServer("nav", igvId = "igv", chat = pendingChat())
         }
     )
     shiny::testServer(app, {
-        session$setInputs("nav-chat_user_input" = "go to TP53")
-        session$setInputs("currentGenomicRegion.igv" = "chr17:7668402-7687550")
-        session$setInputs("nav-chat_user_input" = "go to TP53, zoom out 3x")
-        # igvShiny stays silent: the locus did not change
-        expect_length(env$calls, 3L)
-        expect_identical(env$calls[[3L]]$region, "chr17:7649254-7706698")
+        session$setInputs("currentGenomicRegion.igv" = "chr1:1000-2000")
+        session$setInputs("nav-chat_user_input" = "go to BRCA1")
+        expect_identical(env$asked, 0L)
+        session$setInputs("nav-chat_user_input" = "zoom in 2x")
+        expect_identical(env$asked, 1L)
     })
 })
 
