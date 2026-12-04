@@ -97,9 +97,7 @@ igvChatServer <- function(id, igvId, chat, tracks = NULL,
         if (!.isString(prompt)) {
             return()
         }
-        shinychat::chat_append_message("chat",
-            list(role = "user", content = prompt), chunk = FALSE,
-            session = session)
+        # shinychat shows the user's own message already; append only the reply
         state <- list(
             genome = genome,
             locus = .currentLocus(session$input, igvId, session),

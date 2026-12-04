@@ -108,12 +108,17 @@
     structured <- tryCatch(
         chat$chat_structured(userMessage, type = .actionsType(),
             echo = "none", convert = FALSE),
-        error = function(e) NULL
+        error = function(e) e
     )
-    if (!is.null(structured)) {
+    if (!inherits(structured, "error")) {
         return(.parseActions(structured))
     }
-    text <- tryCatch(chat$chat(userMessage, echo = "none"), error = function(e) NULL)
+    # the provider may not support structured output: try plain text, and when that fails
+    # too, raise the provider's error (missing key, server down) instead of hiding it
+    text <- tryCatch(chat$chat(userMessage, echo = "none"), error = function(e) e)
+    if (inherits(text, "error")) {
+        stop(conditionMessage(text), call. = FALSE)
+    }
     .parseActions(text)
 }
 

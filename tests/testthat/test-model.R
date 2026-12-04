@@ -28,13 +28,13 @@ test_that("structured output is preferred; plain chat is the fallback", {
     out <- .modelActions(fallback, "zoom in 2x")
     expect_identical(out[[1L]]$action, "zoom")
     expect_identical(unlist(calls), c("structured", "plain"))
-    # Both paths fail -> clarify fallback, never an error.
+    # Both paths fail -> the provider's error reaches the caller (the server shows it),
+    # not a misleading "could not understand" clarify.
     broken <- list(
-        chat_structured = function(...) stop("no"),
-        chat = function(...) stop("no")
+        chat_structured = function(...) stop("no structured"),
+        chat = function(...) stop("Can't find env var `OPENAI_API_KEY`.")
     )
-    out <- .modelActions(broken, "anything")
-    expect_identical(out[[1L]]$action, "clarify")
+    expect_error(.modelActions(broken, "anything"), "OPENAI_API_KEY")
 })
 
 test_that("the system prompt carries the v2 rules and no setTrackOption", {
