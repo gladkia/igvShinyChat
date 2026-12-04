@@ -21,6 +21,26 @@
 #' @noRd
 .currentLocus <- function(input, igvId, session) {
     root <- session$rootScope()
+    for (nm in .locusInputNames(igvId)) {
+        value <- root$input[[nm]]
+        if (.isString(value)) {
+            return(value)
+        }
+    }
+    NULL
+}
+
+#' The input names the widget's locus event can arrive on
+#'
+#' Same candidates .currentLocus reads: the plain
+#' \code{"currentGenomicRegion." + igvId} name first, then every split of
+#' igvId into widget-ns prefix + bare id. The server observes these names
+#' to run pending actions when igv.js reports the new window.
+#'
+#' @param igvId The widget outputId as used in this session.
+#' @return Character vector of candidate input names.
+#' @noRd
+.locusInputNames <- function(igvId) {
     names <- paste0("currentGenomicRegion.", igvId)
     parts <- strsplit(igvId, "-", fixed = TRUE)[[1L]]
     if (length(parts) > 1L) {
@@ -30,11 +50,5 @@
             names <- c(names, paste0(prefix, "currentGenomicRegion.", bare))
         }
     }
-    for (nm in names) {
-        value <- root$input[[nm]]
-        if (.isString(value)) {
-            return(value)
-        }
-    }
-    NULL
+    names
 }

@@ -24,8 +24,10 @@ igvChatUI <- function(id) {
 #' browser state; the model's reply is parsed, repaired, validated against
 #' the state and the user's own words, and only then applied through
 #' igvShiny's exported functions. Zoom and pan arithmetic happens in R, not
-#' in the model. Works both when called from a plain server function and
-#' from inside a Shiny module.
+#' in the model. After a jump by name (gene, whole chromosome) a relative
+#' move waits for the locus event igv.js reports, and is dropped with a
+#' note after 10 seconds or a new user message. Works both when called
+#' from a plain server function and from inside a Shiny module.
 #'
 #' @param id Module id, matching \code{\link{igvChatUI}}.
 #' @param igvId The outputId of the igvShiny widget, as addressed in this
@@ -84,6 +86,70 @@ igvChatServer <- function(id, igvId, chat, tracks = NULL,
     chatClone <- chat$clone()
     chatClone$set_system_prompt(.systemPrompt())
     loaded <- shiny::reactiveVal(list())
+    # Actions deferred until igv.js reports the window after a jump by name
+    # (gene, whole chromosome): R cannot compute zoom/pan coordinates before
+    # the locus event arrives. NULL when nothing is waiting. Each entry
+    # carries its own deadline token so an expired timer cannot drop a newer
+    # request's pending actions.
+    pending <- shiny::reactiveVal(NULL)
+    # The latest jump by name (region, locus before it), and the window each
+    # name resolved to. igvShiny reports a locus only when it changes, so a
+    # jump to where the browser already is never produces an event.
+    jump <- NULL
+    windows <- list()
+    browserState <- function() {
+        list(
+            genome = genome,
+            locus = .currentLocus(session$input, igvId, session),
+            loaded_tracks = loaded(),
+            available_tracks = .tracksAsList(tracks)
+        )
+    }
+    say <- function(text) {
+        shinychat::chat_append_message("chat",
+            list(role = "assistant", content = text), chunk = FALSE,
+            session = session)
+    }
+    # Apply what can run now; hold the zoom/pan tail until the locus event.
+    # Shared by the message observer and the locus observer, so a pending
+    # tail that itself jumps by name re-defers the same way.
+    runActions <- function(actions) {
+        state <- browserState()
+        parts <- .splitPending(actions)
+        if (length(parts$pending) > 0L) {
+            actions <- .resolveCurrentJump(actions, windows, state$locus)
+            parts <- .splitPending(actions)
+        }
+        jump <<- .lastNamedJump(parts$now, state$locus)
+        note <- .applyActions(parts$now, session, igvId, state, tracks, loaded)
+        if (length(parts$pending) > 0L) {
+            token <- new.env(parent = emptyenv())
+            pending(list(actions = parts$pending, token = token))
+            note <- paste(note, paste("I will carry out the rest once the",
+                "browser reports the new region."))
+            # One-shot expiry: after 10 s, drop this request's pending
+            # actions (identified by the token) and say so in the chat.
+            # The first run only arms the timer; the timer's invalidation
+            # triggers the second run, which does the work.
+            armed <- FALSE
+            obs <- shiny::observe({
+                if (!armed) {
+                    armed <<- TRUE
+                    shiny::invalidateLater(10000, session)
+                    return()
+                }
+                cur <- shiny::isolate(pending())
+                if (!is.null(cur) && identical(cur$token, token)) {
+                    pending(NULL)
+                    say(paste("The browser did not report the new region",
+                        "in time; I dropped the pending follow-up.",
+                        "Please ask again."))
+                }
+                obs$destroy()
+            })
+        }
+        note
+    }
     # The chat UI lives in this module's namespace (igvChatUI(id)): shinychat
     # names its input <ns(chat)>_user_input, and session$input resolves names
     # through the module ns, so the name to watch here is "chat_user_input".
@@ -97,26 +163,67 @@ igvChatServer <- function(id, igvId, chat, tracks = NULL,
         if (!.isString(prompt)) {
             return()
         }
+        # A new request supersedes anything still waiting for the locus event.
+        if (!is.null(pending())) {
+            pending(NULL)
+            say(paste("I dropped the pending follow-up from your previous",
+                "request; you sent a new message before the browser",
+                "reported the new region."))
+        }
         # shinychat shows the user's own message already; append only the reply
-        state <- list(
-            genome = genome,
-            locus = .currentLocus(session$input, igvId, session),
-            loaded_tracks = loaded(),
-            available_tracks = .tracksAsList(tracks)
-        )
         reply <- tryCatch({
+            state <- browserState()
             actions <- .modelActions(chatClone, .userMessage(state, prompt))
             actions <- .validateActions(actions, state, prompt)
-            .applyActions(actions, session, igvId, state, tracks, loaded)
+            runActions(actions)
         }, error = function(e) {
             sprintf("Something went wrong talking to the model: %s",
                 conditionMessage(e))
         })
-        shinychat::chat_append_message("chat",
-            list(role = "assistant", content = reply), chunk = FALSE,
-            session = session)
+        say(reply)
     })
+    # igv.js reports the window through the same inputs .currentLocus reads.
+    # The widget's ns is unknown here, so watch every candidate name at the
+    # root session; .currentLocus picks the first one that carries a value.
+    root <- session$rootScope()
+    shiny::observeEvent(.locusSignal(root, igvId), {
+        locus <- .currentLocus(session$input, igvId, session)
+        if (is.null(jump) || is.null(.parseLocus(locus)) ||
+            identical(locus, jump$from)) {
+            # Not a window yet, or the locus from before the jump repeated
+            # (a module gets every event twice): keep waiting.
+            return()
+        }
+        windows[[toupper(jump$region)]] <<- locus
+        jump <<- NULL
+        entry <- pending()
+        if (is.null(entry)) {
+            return()
+        }
+        pending(NULL)
+        # An error here would end the Shiny session.
+        say(tryCatch(runActions(entry$actions), error = function(e) {
+            sprintf("Something went wrong with the follow-up: %s",
+                conditionMessage(e))
+        }))
+    }, ignoreInit = TRUE, domain = root)
     invisible(NULL)
+}
+
+#' A reactive that changes whenever the widget's locus event fires
+#'
+#' Reads every candidate input name .currentLocus would read, so a change
+#' on any of them invalidates the observer. Reading them all (not stopping
+#' at the first non-NULL) keeps the dependency set complete.
+#'
+#' @param root The root Shiny session.
+#' @param igvId Widget outputId as addressed in this session.
+#' @return Character vector of the current values (NULL entries dropped);
+#'   its only purpose is to carry the reactive dependencies.
+#' @noRd
+.locusSignal <- function(root, igvId) {
+    vals <- lapply(.locusInputNames(igvId), function(nm) root$input[[nm]])
+    unlist(vals, use.names = FALSE)
 }
 
 #' Convert the available-tracks data frame to the state's list form

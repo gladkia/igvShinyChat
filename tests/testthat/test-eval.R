@@ -58,3 +58,52 @@ test_that("oneLine renders actions as single-line JSON", {
     expect_false(grepl("\n", txt, fixed = TRUE))
     expect_match(txt, "\"actions\"", fixed = TRUE)
 })
+
+test_that("help actions are scored by topic, not by reply text", {
+    got <- list(list(action = "help", topic = "tracks"))
+    want <- list(list(action = "help", topic = "tracks"))
+    expect_identical(evalEnv$scoreCase(got, want), "PASS")
+    wrongTopic <- list(list(action = "help", topic = "actions"))
+    expect_identical(evalEnv$scoreCase(got, wrongTopic), "PARTIAL")
+    # a refusal instead of help is a wrong kind, not a detail
+    refused <- list(list(action = "unsupported", message = "no"))
+    expect_identical(evalEnv$scoreCase(refused, want), "FAIL")
+})
+
+test_that("N19 golden resolves the pending zoom against locus_after_jump", {
+    cases <- fixtureCases()
+    states <- fixtureStates()
+    case <- Filter(function(c) identical(c$id, "N19-jump-name-zoom"), cases)[[1L]]
+    state <- states[[case$state]]
+    want <- evalEnv$goldenApplied(case, state)
+    expect_identical(want[[1L]], list(action = "showGenomicRegion", region = "TP53"))
+    expect_identical(want[[2L]],
+        list(action = "showGenomicRegion", region = "chr17:7649254-7706698"))
+    # applying with the simulated locus event makes both calls
+    applied <- evalEnv$applyMocked(case$golden_v2$actions, state,
+        evalEnv$stateTracks(state), case$locus_after_jump)
+    expect_length(applied$calls, 2L)
+    expect_identical(applied$calls[[1L]]$message$region, "TP53")
+    expect_identical(applied$calls[[2L]]$message$region, "chr17:7649254-7706698")
+    expect_identical(evalEnv$scoreCase(want, want, applied$note), "PASS")
+})
+
+test_that("without a simulated locus event the pending tail is not applied", {
+    state <- fixtureStates()[["A"]]
+    actions <- list(
+        list(action = "showGenomicRegion", region = "TP53"),
+        list(action = "zoom", direction = "out", factor = 3)
+    )
+    applied <- evalEnv$applyMocked(actions, state, evalEnv$stateTracks(state))
+    expect_length(applied$calls, 1L)
+    expect_match(applied$note, "PENDING", fixed = TRUE)
+})
+
+test_that("help replies in the eval come from the state", {
+    state <- fixtureStates()[["A"]]
+    tracks <- evalEnv$stateTracks(state)
+    applied <- evalEnv$applyMocked(list(list(action = "help", topic = "tracks")),
+        state, tracks)
+    expect_match(applied$note, "normal.bam (alignment)", fixed = TRUE)
+    expect_length(applied$calls, 0L)
+})

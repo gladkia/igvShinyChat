@@ -25,7 +25,7 @@
         loadedTracks <- list()
     }
     for (a in planned) {
-        res <- .applyOne(a, session, igvId, tracks, loadedTracks)
+        res <- .applyOne(a, session, igvId, tracks, loadedTracks, state)
         loadedTracks <- res[["loaded"]]
         notes <- c(notes, res[["note"]])
     }
@@ -42,9 +42,10 @@
 #' @param igvId Widget outputId.
 #' @param tracks Available-tracks data frame or NULL.
 #' @param loadedTracks List of tracks loaded by this chat so far.
+#' @param state Browser state list, used to build help replies.
 #' @return List with the updated loaded list and the note to show.
 #' @noRd
-.applyOne <- function(a, session, igvId, tracks, loadedTracks) {
+.applyOne <- function(a, session, igvId, tracks, loadedTracks, state) {
     name <- a[["action"]]
     note <- NULL
     if (identical(name, "showGenomicRegion")) {
@@ -65,6 +66,10 @@
         igvShiny::removeUserAddedTracks(session, igvId)
         loadedTracks <- list()
         note <- "Removed all tracks added in this chat."
+    } else if (identical(name, "help")) {
+        helpState <- state
+        helpState[["loaded_tracks"]] <- loadedTracks
+        note <- .helpReply(a[["topic"]], helpState)
     } else if (identical(name, "clarify") || identical(name, "unsupported")) {
         note <- a[["message"]]
     }

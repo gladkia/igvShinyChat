@@ -1,6 +1,6 @@
 Package: igvShinyChat
 Title: Natural-Language Navigation for igvShiny Genome Browsers
-Version: 0.1.0
+Version: 0.2.0
 Date: 2026-12-04
 Authors@R: person("Arkadiusz", "Gladki", role = c("aut", "cre"),
     email = "gladki.arkadiusz@gmail.com",

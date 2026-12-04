@@ -1,7 +1,7 @@
 # Test helpers: fixture loading, the fake chat, and the expected applied
 # action list for each evaluation case.
 
-# Load the 18 evaluation cases and the two browser states.
+# Load the 21 evaluation cases and the two browser states.
 fixtureCases <- function() {
     lines <- readLines(test_path("fixtures", "cases.jsonl"))
     lapply(lines, function(ln) jsonlite::fromJSON(ln, simplifyVector = FALSE))
@@ -94,30 +94,54 @@ goldenChat <- function() {
 }
 
 # The action list a case should end up with after parse -> validate ->
-# apply-planning: zoom/pan replaced by the region R computes.
+# apply-planning: zoom/pan replaced by the region R computes. Cases with
+# locus_after_jump exercise the pending path: the tail is planned against
+# the simulated locus event, not the starting locus.
 expectedApplied <- function(case, states) {
     state <- states[[case$state]]
     golden <- if (!is.null(case$golden_v2)) case$golden_v2 else case$golden
     actions <- igvShinyChat:::.parseActions(golden)
     actions <- igvShinyChat:::.validateActions(actions, state, case$prompt)
-    locus <- state$locus
-    lapply(actions, function(a) {
-        if (identical(a$action, "zoom")) {
-            region <- igvShinyChat:::.zoomRegion(locus, a$direction, a$factor)
-            locus <<- region
-            return(list(action = "showGenomicRegion", region = region))
-        }
-        if (identical(a$action, "pan")) {
-            region <- igvShinyChat:::.panRegion(locus, a$direction, a$screens)
-            locus <<- region
-            return(list(action = "showGenomicRegion", region = region))
-        }
-        if (identical(a$action, "showGenomicRegion")) {
-            locus <<- a$region
-        }
-        if (identical(a$action, "removeTracksByName")) {
-            a$trackNames <- unlist(a$trackNames, use.names = FALSE)
-        }
-        a
-    })
+    parts <- igvShinyChat:::.splitPending(actions)
+    planWith <- function(acts, locus) {
+        lapply(acts, function(a) {
+            if (identical(a$action, "zoom")) {
+                region <- igvShinyChat:::.zoomRegion(locus, a$direction, a$factor)
+                locus <<- region
+                return(list(action = "showGenomicRegion", region = region))
+            }
+            if (identical(a$action, "pan")) {
+                region <- igvShinyChat:::.panRegion(locus, a$direction, a$screens)
+                locus <<- region
+                return(list(action = "showGenomicRegion", region = region))
+            }
+            if (identical(a$action, "showGenomicRegion")) {
+                locus <<- a$region
+            }
+            if (identical(a$action, "removeTracksByName")) {
+                a$trackNames <- unlist(a$trackNames, use.names = FALSE)
+            }
+            a
+        })
+    }
+    planned <- planWith(parts$now, state$locus)
+    if (length(parts$pending) > 0L) {
+        planned <- c(planned, planWith(parts$pending, case$locus_after_jump))
+    }
+    planned
+}
+
+# Capture what the chat panel shows: shinychat delivers assistant messages
+# through session$sendCustomMessage("shinyChatMessage", ...). Wrapping the
+# session's sender records the reply texts, scoped to the calling frame.
+captureChat <- function(env) {
+    env$chat <- character(0L)
+    testthat::local_mocked_bindings(
+        chat_append_message = function(id, msg, chunk = TRUE, ..., session) {
+            env$chat <- c(env$chat, msg$content)
+            invisible(NULL)
+        },
+        .package = "shinychat",
+        .env = parent.frame()
+    )
 }

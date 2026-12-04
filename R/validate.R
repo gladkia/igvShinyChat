@@ -51,10 +51,25 @@
         loadTrack = .validateLoad(a, avail, userPrompt),
         removeTracksByName = .validateRemove(a, loaded),
         removeUserAddedTracks = a,
+        help = .validateHelp(a),
         clarify = .validateMessage(a),
         unsupported = .validateMessage(a),
         .clarifyAction(sprintf("I do not know the action \"%s\".", a[["action"]]))
     )
+}
+
+#' Validate a help action
+#'
+#' The topic is normalised: anything other than "tracks" (including a
+#' missing or unknown topic) becomes "actions". Extra fields are dropped;
+#' the reply text is built in R from the state, never by the model.
+#'
+#' @param a Action list.
+#' @return The action with a legal topic.
+#' @noRd
+.validateHelp <- function(a) {
+    topic <- if (identical(a[["topic"]], "tracks")) "tracks" else "actions"
+    list(action = "help", topic = topic)
 }
 
 #' Validate a showGenomicRegion action

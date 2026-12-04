@@ -19,6 +19,7 @@
         "{\"action\":\"loadTrack\",\"name\":\"<new name>\",\"url\":\"<url the user gave>\"}",
         "{\"action\":\"removeTracksByName\",\"trackNames\":[\"<name from loaded_tracks>\"]}",
         "{\"action\":\"removeUserAddedTracks\"}",
+        "{\"action\":\"help\",\"topic\":\"tracks|actions\"}",
         "{\"action\":\"clarify\",\"message\":\"<question>\"}",
         "{\"action\":\"unsupported\",\"message\":\"<why>\"}",
         "",
@@ -37,6 +38,10 @@
         "  never recompute coordinates yourself.",
         "- A request that names where to go - a gene, a chromosome, coordinates,",
         "  \"the whole chromosome\" - is showGenomicRegion, not zoom.",
+        "- Questions about the chat itself are help, not unsupported:",
+        "  which samples/tracks are available or loaded -> {\"action\":\"help\",\"topic\":\"tracks\"};",
+        "  what you can do / available actions -> {\"action\":\"help\",\"topic\":\"actions\"}.",
+        "  The app writes the answer text from the real browser state; you only pick the topic.",
         sep = "\n"
     )
 }
@@ -58,7 +63,7 @@
                 action = ellmer::type_enum(
                     c("showGenomicRegion", "zoom", "pan", "loadTrack",
                         "removeTracksByName", "removeUserAddedTracks",
-                        "clarify", "unsupported"),
+                        "help", "clarify", "unsupported"),
                     description = "The action name."
                 ),
                 region = ellmer::type_string(
@@ -84,6 +89,11 @@
                 trackNames = ellmer::type_array(
                     ellmer::type_string(),
                     description = "names taken from loaded_tracks", required = FALSE
+                ),
+                topic = ellmer::type_enum(
+                    c("tracks", "actions"),
+                    description = "help topic: available/loaded tracks, or what the chat can do",
+                    required = FALSE
                 ),
                 message = ellmer::type_string(
                     "question for clarify, reason for unsupported", required = FALSE

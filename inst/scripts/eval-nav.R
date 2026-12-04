@@ -1,5 +1,5 @@
 #!/usr/bin/env Rscript
-# eval-nav.R — run the 18 navigation cases through a REAL ellmer chat object
+# eval-nav.R — run the 21 navigation cases through a REAL ellmer chat object
 # and score both the actions the package would apply and what applying them
 # would do (igvShiny calls mocked).
 #
@@ -15,6 +15,10 @@
 # the same pipeline (zoom/pan compared as the region R computes) AND applying
 # it produces no failure note; PARTIAL = right action kinds with wrong values,
 # clarify vs unsupported, or an applied "cannot be loaded" note; FAIL otherwise.
+# Cases with locus_after_jump exercise the pending path: the jump is applied
+# first, the fixed region is fed in as the locus event igv.js would report,
+# and the deferred zoom/pan is resolved against it. help actions are scored
+# by topic, and their reply text must come from the state (built in R).
 # Every non-PASS case prints the got and wanted actions as one-line JSON.
 
 suppressPackageStartupMessages({
@@ -49,6 +53,7 @@ parseActions <- get(".parseActions", ns)
 validateActions <- get(".validateActions", ns)
 planActions <- get(".planActions", ns)
 applyActions <- get(".applyActions", ns)
+splitPending <- get(".splitPending", ns)
 modelActions <- get(".modelActions", ns)
 userMessage <- get(".userMessage", ns)
 systemPrompt <- get(".systemPrompt", ns)
@@ -62,6 +67,11 @@ sameAction <- function(got, want) {
     }
     if (got$action %in% c("clarify", "unsupported")) {
         return(TRUE)
+    }
+    if (identical(got$action, "help")) {
+        # the reply text is built in R from the state, never by the model:
+        # only the topic is the model's choice
+        return(identical(got$topic, want$topic))
     }
     identical(got, want)
 }
@@ -106,19 +116,42 @@ mockSession <- function() {
     session
 }
 
-# Apply a planned action list with igvShiny calls mocked; return the note the
-# chat would show and the igvShiny calls that would be made.
-applyMocked <- function(actions, state, tracks) {
+# Apply an action list the way the server does: split off the zoom/pan tail
+# that must wait for the locus event, apply the immediate part, then (when
+# the case supplies locus_after_jump) simulate the browser's locus event
+# with that fixed region and apply the pending tail. igvShiny calls are
+# mocked; returns the joined chat note and the calls that would be made.
+applyMocked <- function(actions, state, tracks, locusAfterJump = NULL) {
     session <- mockSession()
-    note <- applyActions(actions, session, "igv", state, tracks, NULL)
-    list(note = note, calls = session$igvLog())
+    parts <- splitPending(actions)
+    notes <- applyActions(parts$now, session, "igv", state, tracks, NULL)
+    if (length(parts$pending) > 0L) {
+        if (is.null(locusAfterJump)) {
+            notes <- c(notes, paste("PENDING: no locus event simulated;",
+                "the deferred actions were not applied."))
+        } else {
+            state$locus <- locusAfterJump
+            notes <- c(notes, applyActions(parts$pending, session, "igv",
+                state, tracks, NULL))
+        }
+    }
+    list(note = paste(notes, collapse = "\n"), calls = session$igvLog())
 }
 
-# The action list a golden answer produces after the same pipeline.
+# The action list a golden answer produces after the same pipeline,
+# including the pending path: the deferred zoom/pan is resolved against
+# the case's fixed locus_after_jump region, not the starting locus.
 goldenApplied <- function(case, state) {
     golden <- if (!is.null(case$golden_v2)) case$golden_v2 else case$golden
     actions <- validateActions(parseActions(golden), state, case$prompt)
-    planActions(actions, state)
+    parts <- splitPending(actions)
+    planned <- planActions(parts$now, state)
+    if (length(parts$pending) > 0L) {
+        pendingState <- state
+        pendingState$locus <- case$locus_after_jump
+        planned <- c(planned, planActions(parts$pending, pendingState))
+    }
+    planned
 }
 
 # Available tracks of a fixture state as the data frame igvChatServer takes.
@@ -169,18 +202,30 @@ if (sys.nframe() == 0L) {
         want <- goldenApplied(case, state)
         got <- tryCatch({
             raw <- modelActions(session, userMessage(state, case$prompt))
-            planActions(validateActions(raw, state, case$prompt), state)
+            validateActions(raw, state, case$prompt)
         }, error = function(e) {
             message(sprintf("%s: error: %s", case$id, conditionMessage(e)))
             list()
         })
-        applied <- tryCatch(applyMocked(got, state, tracks),
+        # score the planned calls (zoom/pan as the region R computes), with
+        # the pending tail resolved against the simulated locus event
+        gotPlanned <- tryCatch({
+            parts <- splitPending(got)
+            planned <- planActions(parts$now, state)
+            if (length(parts$pending) > 0L) {
+                pendingState <- state
+                pendingState$locus <- case$locus_after_jump
+                planned <- c(planned, planActions(parts$pending, pendingState))
+            }
+            planned
+        }, error = function(e) list())
+        applied <- tryCatch(applyMocked(got, state, tracks, case$locus_after_jump),
             error = function(e) list(note = conditionMessage(e), calls = list()))
-        verdict <- scoreCase(got, want, applied$note)
+        verdict <- scoreCase(gotPlanned, want, applied$note)
         totals[[verdict]] <- totals[[verdict]] + 1L
         cat(sprintf("%-28s %s\n", case$id, verdict))
         if (!identical(verdict, "PASS")) {
-            cat(sprintf("  got:  %s\n", oneLine(got)))
+            cat(sprintf("  got:  %s\n", oneLine(gotPlanned)))
             cat(sprintf("  want: %s\n", oneLine(want)))
         }
         cat(sprintf("  apply: %s (%d igvShiny call(s))\n",

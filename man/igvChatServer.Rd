@@ -45,8 +45,10 @@ user message is sent to the (per-session cloned) ellmer chat with the
 browser state; the model's reply is parsed, repaired, validated against
 the state and the user's own words, and only then applied through
 igvShiny's exported functions. Zoom and pan arithmetic happens in R, not
-in the model. Works both when called from a plain server function and
-from inside a Shiny module.
+in the model. After a jump by name (gene, whole chromosome) a relative
+move waits for the locus event igv.js reports, and is dropped with a
+note after 10 seconds or a new user message. Works both when called
+from a plain server function and from inside a Shiny module.
 }
 \examples{
 if (interactive()) {
