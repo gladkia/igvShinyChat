@@ -126,10 +126,10 @@ igvChatServer <- function(id, igvId, chat, tracks = NULL,
             # actions (identified by the token) and say so in the chat.
             # The first run only arms the timer; the timer's invalidation
             # triggers the second run, which does the work.
-            armed <- FALSE
+            token$armed <- FALSE
             obs <- shiny::observe({
-                if (!armed) {
-                    armed <<- TRUE
+                if (!token$armed) {
+                    token$armed <- TRUE
                     shiny::invalidateLater(10000, session)
                     return()
                 }
