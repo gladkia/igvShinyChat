@@ -19,7 +19,10 @@ Imports:
     shinychat,
     jsonlite
 Suggests:
-    testthat (>= 3.0.0)
+    testthat (>= 3.0.0),
+    knitr,
+    rmarkdown
+VignetteBuilder: knitr
 Config/testthat/edition: 3
 biocViews: Visualization, GenomeBrowsers, ShinyApps
 Config/roxygen2/version: 8.1.1

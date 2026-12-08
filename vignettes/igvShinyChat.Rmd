@@ -1,0 +1,196 @@
+---
+title: "Getting started with igvShinyChat"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Getting started with igvShinyChat}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", eval = FALSE)
+```
+
+## What it is
+
+igvShinyChat adds a chat panel (`igvChatUI()` / `igvChatServer()`) to Shiny apps
+that embed an [igvShiny](https://github.com/gladkia/igvShiny) genome browser.
+Requests in plain language — "go to BRCA1", "zoom out 2x", "load the variants
+from this URL" — become validated igvShiny calls.
+
+The model never drives the browser directly. Each user message goes to an
+[ellmer](https://ellmer.tidyverse.org/) chat together with the current browser
+state; the model replies with a JSON list of actions. R then:
+
+1. **parses** the reply, repairing common shape drift (markdown fences, a bare
+   action object, stray prose);
+2. **validates** every action against the real browser state and the user's own
+   words — track names must exist in the state, and a track URL is accepted
+   only when it appears verbatim as a token of the user's message;
+3. **computes** all zoom and pan coordinates itself, from the window igv.js
+   last reported (the model never does coordinate arithmetic);
+4. **applies** the result through igvShiny's exported functions.
+
+Anything the validator rejects becomes a question back to the user, not a
+browser call.
+
+## Install
+
+igvShiny (>= 1.10.0) comes from Bioconductor 3.24; igvShinyChat from GitHub.
+
+```{r install}
+if (!requireNamespace("BiocManager", quietly = TRUE))
+    install.packages("BiocManager")
+BiocManager::install("igvShiny")
+
+remotes::install_github("gladkia/igvShinyChat")
+```
+
+## Minimal app
+
+The chat panel sits next to the browser output. On the server side, render the
+igvShiny widget, create an ellmer chat, and wire the two together with
+`igvChatServer()`. The `genome` argument is the genome id you initialised the
+widget with — igvShiny does not expose it on the R side, so you supply it for
+the model's context.
+
+```{r minimal-app}
+library(shiny)
+library(igvShiny)
+library(igvShinyChat)
+
+ui <- fluidPage(
+    fluidRow(
+        column(8, igvShinyOutput("igv", height = "600px")),
+        column(4, igvChatUI("nav"))
+    )
+)
+
+server <- function(input, output, session) {
+    output$igv <- renderIgvShiny({
+        igvShiny(parseAndValidateGenomeSpec(
+            genomeName = "hg38",
+            initialLocus = "chr17:43,044,295-43,125,364"
+        ))
+    })
+    chat <- ellmer::chat_openai_compatible(
+        base_url = Sys.getenv("LLM_BASE_URL"),
+        model = Sys.getenv("LLM_MODEL"),
+        credentials = function() Sys.getenv("LLM_API_KEY", "none")
+    )
+    igvChatServer("nav", igvId = "igv", chat = chat, genome = "hg38")
+}
+
+shinyApp(ui, server)
+```
+
+The chat object is cloned once per session, so concurrent users do not share
+conversation history. `igvChatServer()` also works inside a Shiny module: pass
+the namespaced widget id, `igvId = session$ns("igv")`.
+
+A runnable version of this app, including a track catalogue, ships in
+`inst/examples/app.R`.
+
+## Choosing a model
+
+The package stores no provider configuration and no keys: you create any
+ellmer `Chat` object and hand it to `igvChatServer()`. Structured output is
+tried first; providers that do not support it fall back to plain-text replies,
+which are parsed and validated the same way.
+
+### A local model first
+
+A local OpenAI-compatible server (llama.cpp, vLLM, LM Studio, ...) keeps
+everything on the host — no request content leaves the machine. Point
+`chat_openai_compatible()` at it. Local servers typically need no key, but
+ellmer requires one, so the example sends a placeholder read from an
+environment variable:
+
+```{r local-model}
+chat <- ellmer::chat_openai_compatible(
+    base_url = "http://127.0.0.1:8081/v1",   # your local server
+    model = "your-local-model",
+    params = ellmer::params(temperature = 0),
+    credentials = function() Sys.getenv("LLM_API_KEY", "none")
+)
+```
+
+An Ollama server works too, via `ellmer::chat_ollama(model = "...")`.
+
+### A hosted model second
+
+Any hosted provider ellmer supports works the same way. Keep credentials in
+environment variables or a credentials helper, never in the app source:
+
+```{r hosted-model}
+chat <- ellmer::chat_anthropic(model = "claude-sonnet-4-5")
+# or: chat <- ellmer::chat_openai(model = "gpt-4o")
+```
+
+ellmer's provider functions read their standard credential environment
+variables themselves; see the ellmer documentation for each provider.
+
+Small local models work: the validation layer catches invented track names
+and URLs regardless of model quality, and a temperature of 0 helps the model
+stick to the JSON format. If the provider is unreachable or misconfigured, the
+chat panel shows the provider's error message ("Something went wrong talking
+to the model: ...") rather than failing silently or crashing the app.
+
+## What the chat can do
+
+- **Navigate**: go to a gene symbol ("go to BRCA1"), a whole chromosome
+  ("show chr7"), or coordinates ("chr7:55019017-55211628"; thousands
+  separators are understood).
+- **Zoom** in or out by a factor between 1.01 and 1000 ("zoom out 2x").
+- **Pan** left or right by up to 100 screen widths ("scroll right by one
+  screen").
+- **Load tracks** by name from a catalogue you supply via the `tracks`
+  argument (a data frame with `name`, `type`, `url` columns), or from a URL
+  you paste into the chat. Supported types: alignment (BAM), cram, bedgraph,
+  gff3, junction, and variant (VCF). Index files are assumed next to the data
+  file (`.bai`, `.crai`, `.tbi`); a `.vcf.gz` needs its `.tbi` beside it, a
+  plain `.vcf` loads unindexed. Types without a URL loader in igvShiny (e.g.
+  annotation) are reported as unsupported.
+- **Remove tracks** by name, or remove all tracks added in this chat.
+- **Answer help questions**: what tracks are available or loaded, and what
+  the chat can do. These answers are written in R from the real browser state
+  — the model only picks the topic, so it cannot invent tracks or capabilities.
+
+Zoom and pan need a coordinate window (`chr:start-end`). After a jump by name
+(gene, whole chromosome) the browser reports the new window asynchronously; a
+follow-up zoom or pan in the same request waits for that report. If it does not
+arrive within 10 seconds — or you send a new message first — the pending
+follow-up is dropped with a note in the chat.
+
+## What the chat cannot do
+
+- Change track display options (sorting, colors, heights, autoscale groups):
+  igvShiny has no API for these, so such requests are declined.
+- Interpret data (e.g. clinical interpretation of variants): out of scope,
+  declined as unsupported.
+- Load tracks from local files, or track types without an igvShiny URL loader.
+- Invent tracks: a name that is not in the catalogue or the loaded list gets
+  a clarifying question, and a URL the model made up is rejected — only URLs
+  you actually typed are fetched.
+
+When a request is ambiguous (several tracks fit equally well), the chat asks
+which one you meant instead of guessing.
+
+## Privacy: what is sent to the model
+
+On each message, the model receives:
+
+- the system prompt (the action schema and behaviour rules, fixed text);
+- a JSON snapshot of the browser state: the genome id you passed, the current
+  locus string (e.g. `chr17:43044295-43125364`), the names and types of tracks
+  this chat has loaded, and the name/type/URL entries of the track catalogue
+  you supplied;
+- your message text.
+
+No alignment reads, variant calls or other track *content* are ever sent —
+only names, types, URLs and coordinates. Track data is fetched by the browser
+(igv.js) directly from the URLs, not by the model. With a local model, nothing
+leaves the host at all; with a hosted provider, the items above (including
+catalogue URLs and any URL you paste) go to that provider, plus the
+conversation history ellmer keeps for the session. Choose the provider
+accordingly.

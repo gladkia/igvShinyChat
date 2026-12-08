@@ -1,3 +1,69 @@
 # igvShinyChat
 
-Natural-language navigation for [igvShiny](https://github.com/gladkia/igvShiny) genome browsers, via [ellmer](https://ellmer.tidyverse.org/). Work in progress.
+Natural-language navigation for [igvShiny](https://github.com/gladkia/igvShiny)
+genome browsers. A chat panel for your Shiny app turns plain-language requests —
+"go to BRCA1", "zoom out 2x", "load the variants from this URL" — into validated
+igvShiny calls. Works with any model [ellmer](https://ellmer.tidyverse.org/) can
+reach, including a local one, so no data has to leave the host.
+
+The model proposes JSON actions; R parses, validates them against the real
+browser state (and your own words), computes all zoom/pan coordinates itself,
+and only then calls igvShiny. The model cannot invent track names or URLs.
+
+## Install
+
+```r
+# igvShiny comes from Bioconductor (>= 1.10.0, Bioc 3.24)
+if (!requireNamespace("BiocManager", quietly = TRUE))
+    install.packages("BiocManager")
+BiocManager::install("igvShiny")
+
+# then igvShinyChat from GitHub
+remotes::install_github("gladkia/igvShinyChat")
+```
+
+## Minimal app
+
+```r
+library(shiny)
+library(igvShiny)
+library(igvShinyChat)
+
+ui <- fluidPage(
+    fluidRow(
+        column(8, igvShinyOutput("igv", height = "600px")),
+        column(4, igvChatUI("nav"))
+    )
+)
+
+server <- function(input, output, session) {
+    output$igv <- renderIgvShiny({
+        igvShiny(parseAndValidateGenomeSpec(
+            genomeName = "hg38",
+            initialLocus = "chr17:43,044,295-43,125,364"
+        ))
+    })
+    # any ellmer chat; a local OpenAI-compatible server here (no key needed)
+    chat <- ellmer::chat_openai_compatible(
+        base_url = Sys.getenv("LLM_BASE_URL"),  # e.g. http://127.0.0.1:8081/v1
+        model = Sys.getenv("LLM_MODEL"),
+        credentials = function() Sys.getenv("LLM_API_KEY", "none")
+    )
+    igvChatServer("nav", igvId = "igv", chat = chat, genome = "hg38")
+}
+
+shinyApp(ui, server)
+```
+
+A fuller example (with a track catalogue) ships in
+[`inst/examples/app.R`](inst/examples/app.R).
+
+## Documentation
+
+See `vignette("igvShinyChat")` for choosing a model (local first, hosted second),
+what the chat can and cannot do, and exactly what is sent to the model.
+Online: <https://gladkia.github.io/igvShinyChat/articles/igvShinyChat.html>.
+
+## License
+
+MIT
