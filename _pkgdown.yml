@@ -1,0 +1,15 @@
+url: https://gladkia.github.io/igvShinyChat/
+
+template:
+  bootstrap: 5
+
+reference:
+  - title: Chat panel
+    contents:
+      - igvChatUI
+      - igvChatServer
+
+articles:
+  - title: Get started
+    contents:
+      - igvShinyChat
