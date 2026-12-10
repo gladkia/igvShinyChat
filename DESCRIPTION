@@ -1,7 +1,7 @@
 Package: igvShinyChat
 Title: Natural-Language Navigation for igvShiny Genome Browsers
-Version: 0.2.0
-Date: 2026-12-04
+Version: 0.99.0
+Date: 2026-12-10
 Authors@R: person("Arkadiusz", "Gladki", role = c("aut", "cre"),
     email = "gladki.arkadiusz@gmail.com",
     comment = c(ORCID = "0000-0002-7059-6378"))
@@ -11,6 +11,8 @@ Description: A chat panel for Shiny apps that embed an 'igvShiny' genome
     model 'ellmer' can reach, including a local one, so no data has to
     leave the host.
 License: MIT + file LICENSE
+URL: https://github.com/gladkia/igvShinyChat
+BugReports: https://github.com/gladkia/igvShinyChat/issues
 Encoding: UTF-8
 Imports:
     igvShiny (>= 1.10.0),
