@@ -8,7 +8,7 @@ vignette: >
 ---
 
 ```{r setup, include=FALSE}
-knitr::opts_chunk$set(collapse = TRUE, comment = "#>", eval = FALSE)
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
 ```
 
 ## What it is
@@ -36,14 +36,12 @@ browser call.
 
 ## Install
 
-igvShiny (>= 1.10.0) comes from Bioconductor 3.24; igvShinyChat from GitHub.
+Both packages come from Bioconductor (igvShiny >= 1.10.0, Bioconductor 3.24).
 
-```{r install}
+```{r install, eval=FALSE}
 if (!requireNamespace("BiocManager", quietly = TRUE))
     install.packages("BiocManager")
-BiocManager::install("igvShiny")
-
-remotes::install_github("gladkia/igvShinyChat")
+BiocManager::install("igvShinyChat")
 ```
 
 ## Minimal app
@@ -80,7 +78,11 @@ server <- function(input, output, session) {
     )
     igvChatServer("nav", igvId = "igv", chat = chat, genome = "hg38")
 }
+```
 
+Start it with:
+
+```{r run-app, eval=FALSE}
 shinyApp(ui, server)
 ```
 
@@ -122,7 +124,7 @@ An Ollama server works too, via `ellmer::chat_ollama(model = "...")`.
 Any hosted provider ellmer supports works the same way. Keep credentials in
 environment variables or a credentials helper, never in the app source:
 
-```{r hosted-model}
+```{r hosted-model, eval=FALSE}
 chat <- ellmer::chat_anthropic(model = "claude-sonnet-4-5")
 # or: chat <- ellmer::chat_openai(model = "gpt-4o")
 ```
@@ -155,6 +157,23 @@ to the model: ...") rather than failing silently or crashing the app.
 - **Answer help questions**: what tracks are available or loaded, and what
   the chat can do. These answers are written in R from the real browser state
   — the model only picks the topic, so it cannot invent tracks or capabilities.
+
+A track catalogue is a plain data frame; pass it as
+`igvChatServer(..., tracks = tracks)` and the user can ask for each entry by
+name ("load the 1000 Genomes sample"). This sample is aligned to GRCh37, so
+use it with an `hg19` browser, as `inst/examples/app.R` does:
+
+```{r track-catalogue}
+tracks <- data.frame(
+    name = "HG02450.bam",
+    type = "alignment",
+    url = paste0(
+        "https://1000genomes.s3.amazonaws.com/phase3/data/HG02450/",
+        "alignment/HG02450.mapped.ILLUMINA.bwa.ACB.low_coverage.20120522.bam"
+    )
+)
+tracks
+```
 
 Zoom and pan need a coordinate window (`chr:start-end`). After a jump by name
 (gene, whole chromosome) the browser reports the new window asynchronously; a
@@ -194,3 +213,9 @@ leaves the host at all; with a hosted provider, the items above (including
 catalogue URLs and any URL you paste) go to that provider, plus the
 conversation history ellmer keeps for the session. Choose the provider
 accordingly.
+
+## Session info
+
+```{r session-info}
+sessionInfo()
+```
