@@ -160,7 +160,8 @@ to the model: ...") rather than failing silently or crashing the app.
 
 A track catalogue is a plain data frame; pass it as
 `igvChatServer(..., tracks = tracks)` and the user can ask for each entry by
-name ("load the 1000 Genomes sample"):
+name ("load the 1000 Genomes sample"). This sample is aligned to GRCh37, so
+use it with an `hg19` browser, as `inst/examples/app.R` does:
 
 ```{r track-catalogue}
 tracks <- data.frame(
