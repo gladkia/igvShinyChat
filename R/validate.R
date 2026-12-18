@@ -1,3 +1,7 @@
+#' Most actions accepted from one model reply
+#' @noRd
+.maxActions <- 10L
+
 #' Validate actions against the browser state and the user prompt
 #'
 #' The track guard, in code rather than in the prompt: the model may only
@@ -16,6 +20,10 @@
 .validateActions <- function(actions, state, userPrompt) {
     if (!is.list(actions) || length(actions) == 0L) {
         return(.clarifyFallback())
+    }
+    if (length(actions) > .maxActions) {
+        return(list(.clarifyAction(sprintf(
+            "That is more than %d steps at once; could you split it up?", .maxActions))))
     }
     if (!is.character(userPrompt) || length(userPrompt) != 1L || is.na(userPrompt)) {
         userPrompt <- ""
@@ -74,14 +82,27 @@
 
 #' Validate a showGenomicRegion action
 #'
+#' The region must be a gene symbol or chromosome name (letters, digits and
+#' \code{_ . -} only) or a \code{chr:start-end} locus; thousands separators
+#' in a locus are removed. Anything else becomes a clarify, so free text
+#' never reaches igvShiny as a region.
+#'
 #' @param a Action list.
-#' @return The action or a clarify replacement.
+#' @return The action (region normalised) or a clarify replacement.
 #' @noRd
 .validateRegion <- function(a) {
-    if (!.isString(a[["region"]])) {
-        return(.clarifyAction("Which region should I show?"))
+    region <- trimws(if (.isString(a[["region"]])) a[["region"]] else "")
+    if (grepl("^[A-Za-z0-9_.-]+$", region)) {
+        a[["region"]] <- region
+        return(a)
     }
-    a
+    parts <- .parseLocus(region)
+    if (!is.null(parts)) {
+        a[["region"]] <- .formatLocus(parts[["chr"]], parts[["start"]], parts[["end"]])
+        return(a)
+    }
+    .clarifyAction(paste("Which region should I show? Give a gene symbol,",
+        "a chromosome, or chr:start-end."))
 }
 
 #' Validate a zoom action
@@ -141,6 +162,10 @@
     if (!is.null(url) && !.isString(url)) {
         return(.clarifyAction("That track URL does not look right, could you rephrase?"))
     }
+    if (.isString(url) && !.isHttpUrl(url)) {
+        return(.clarifyAction(
+            "Track URLs must start with http://, https:// or ftp://."))
+    }
     availNames <- .trackNames(avail)
     if (name %in% availNames) {
         if (is.null(url)) {
@@ -160,6 +185,15 @@
         return(a)
     }
     .clarifyAction(sprintf("There is no track named \"%s\" in this session.", name))
+}
+
+#' Test for an http(s) or ftp URL without whitespace
+#'
+#' @param url Character scalar.
+#' @return TRUE when url has an allowed scheme.
+#' @noRd
+.isHttpUrl <- function(url) {
+    grepl("^(https?|ftp)://[^[:space:]]+$", url, ignore.case = TRUE)
 }
 
 #' Test whether a URL appears as a discrete token of the user prompt

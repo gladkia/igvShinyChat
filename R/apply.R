@@ -124,21 +124,21 @@
 .dispatchLoad <- function(type, session, igvId, name, url) {
     if (identical(type, "alignment")) {
         igvShiny::loadBamTrackFromURL(session, igvId, trackName = name,
-            bamURL = url, indexURL = paste0(url, ".bai"))
+            bamURL = url, indexURL = .indexUrl(url, ".bai"))
     } else if (identical(type, "cram")) {
         igvShiny::loadCramTrackFromURL(session, igvId, trackName = name,
-            cramURL = url, indexURL = paste0(url, ".crai"))
+            cramURL = url, indexURL = .indexUrl(url, ".crai"))
     } else if (identical(type, "bedgraph")) {
         igvShiny::loadBedGraphTrackFromURL(session, igvId, trackName = name, url = url)
     } else if (identical(type, "gff3")) {
         igvShiny::loadGFF3TrackFromURL(session, igvId, trackName = name,
-            gff3URL = url, indexURL = paste0(url, ".tbi"))
+            gff3URL = url, indexURL = .indexUrl(url, ".tbi"))
     } else if (identical(type, "junction")) {
         igvShiny::loadSpliceJunctionTrackFromURL(session, igvId, trackName = name, url = url)
     } else if (identical(type, "variant")) {
         cfg <- list(name = name, url = url, type = "variant", format = "vcf")
-        if (grepl("\\.gz$", url)) {
-            cfg[["indexURL"]] <- paste0(url, ".tbi")
+        if (grepl("\\.gz$", .urlPath(url))) {
+            cfg[["indexURL"]] <- .indexUrl(url, ".tbi")
         } else {
             cfg[["indexed"]] <- FALSE
         }
@@ -147,6 +147,29 @@
         stop(sprintf("no URL loader for track type \"%s\"", type))
     }
     invisible(NULL)
+}
+
+#' The part of a URL before any query string or fragment
+#'
+#' @param url Character scalar.
+#' @return Character scalar.
+#' @noRd
+.urlPath <- function(url) {
+    sub("[?#].*$", "", url)
+}
+
+#' URL of an index file stored next to the data file
+#'
+#' The extension goes on the path, before any query string (signed URLs,
+#' e.g. S3), which is carried over unchanged to the index.
+#'
+#' @param url Data file URL.
+#' @param ext Index extension, e.g. ".bai".
+#' @return Character scalar.
+#' @noRd
+.indexUrl <- function(url, ext) {
+    path <- .urlPath(url)
+    paste0(path, ext, substring(url, nchar(path) + 1L))
 }
 
 #' Guess a track type from a user-supplied URL's extension
