@@ -39,3 +39,41 @@ jobs:
         with:
           name: check-results
           path: check
+
+  # What a Bioconductor submission is checked with: Bioc devel, R CMD check on
+  # the built tarball and BiocCheck for a new package.
+  bioc-devel:
+    runs-on: ubuntu-latest
+    container: bioconductor/bioconductor_docker:devel
+    timeout-minutes: 60
+    env:
+      GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install dependencies
+        run: |
+          BiocManager::install(c("remotes", "rcmdcheck", "BiocCheck"), update = FALSE, ask = FALSE)
+          remotes::install_deps(dependencies = TRUE, repos = BiocManager::repositories(), upgrade = "never")
+          # install_deps() only warns about a package it cannot find
+          deps <- remotes::local_package_deps(dependencies = TRUE)
+          missing <- deps[!vapply(deps, requireNamespace, logical(1L), quietly = TRUE)]
+          if (length(missing) > 0L) stop("not installed: ", toString(missing))
+          message("Bioc ", BiocManager::version(), ", igvShiny ", packageVersion("igvShiny"))
+        shell: Rscript {0}
+
+      - name: R CMD build and check
+        run: |
+          R CMD build .
+          Rscript -e 'rcmdcheck::rcmdcheck(Sys.glob("igvShinyChat_*.tar.gz"), args = "--no-manual", error_on = "warning")'
+
+      # BiocCheck's own exit status ignores warnings, so count them here.
+      # no-check-bioc-help: the Support Site and mailing list are account
+      # settings, and CI cannot see them.
+      - name: BiocCheck
+        run: |
+          res <- BiocCheck::BiocCheck(Sys.glob("igvShinyChat_*.tar.gz"),
+              `new-package` = TRUE, `no-check-bioc-help` = TRUE)
+          bad <- c(res$error, res$warning)
+          if (length(bad) > 0L) stop("BiocCheck: ", toString(names(bad)))
+        shell: Rscript {0}
