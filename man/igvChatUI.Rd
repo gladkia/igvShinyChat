@@ -19,6 +19,6 @@ next to an \code{igvShiny::igvShinyOutput()} in your app or module UI.
 }
 \examples{
 if (interactive()) {
-  ui <- shiny::fluidPage(igvChatUI("nav"))
+  ui <- bslib::page_fluid(igvChatUI("nav"))
 }
 }

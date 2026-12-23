@@ -9,7 +9,7 @@
 #' @export
 #' @examples
 #' if (interactive()) {
-#'   ui <- shiny::fluidPage(igvChatUI("nav"))
+#'   ui <- bslib::page_fluid(igvChatUI("nav"))
 #' }
 igvChatUI <- function(id) {
     shinychat::chat_ui(shiny::NS(id)("chat"),
@@ -57,7 +57,7 @@ igvChatUI <- function(id) {
 #'     chat <- ellmer::chat_openai_compatible(
 #'       base_url = Sys.getenv("LLM_BASE_URL"),
 #'       model = Sys.getenv("LLM_MODEL"),
-#'       api_key = Sys.getenv("LLM_API_KEY")
+#'       credentials = function() Sys.getenv("LLM_API_KEY", "none")
 #'     )
 #'     igvChatServer("nav", igvId = "igv", chat = chat)
 #'   }

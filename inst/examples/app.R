@@ -20,7 +20,7 @@ tracks <- data.frame(
     stringsAsFactors = FALSE
 )
 
-ui <- fluidPage(
+ui <- bslib::page_fluid(  # shinychat needs Bootstrap 5
     titlePanel("igvShinyChat"),
     fluidRow(
         column(8, igvShinyOutput("igv", height = "600px")),
