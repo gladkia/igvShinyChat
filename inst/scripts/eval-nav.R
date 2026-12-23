@@ -7,6 +7,7 @@
 #   LLM_BASE_URL=http://127.0.0.1:8081/v1 LLM_MODEL=my-model \
 #     Rscript inst/scripts/eval-nav.R
 #   (LLM_API_KEY optional; no key is stored anywhere.)
+# Exits with status 1 when a case got no usable reply (server down, bad key).
 #
 # Usage (no model, exercises the same pipeline with the golden fake chat):
 #   Rscript inst/scripts/eval-nav.R --fake
@@ -182,16 +183,17 @@ if (sys.nframe() == 0L) {
         if (!nzchar(baseUrl) || !nzchar(model)) {
             stop("Set LLM_BASE_URL and LLM_MODEL (and optionally LLM_API_KEY), or use --fake.")
         }
-        apiKey <- Sys.getenv("LLM_API_KEY")
         chat <- ellmer::chat_openai_compatible(
             base_url = baseUrl, model = model,
             params = ellmer::params(temperature = 0),
-            credentials = if (nzchar(apiKey)) function() apiKey else NULL
+            # local servers need no key, but ellmer requires one: send a placeholder
+            credentials = function() Sys.getenv("LLM_API_KEY", "none")
         )
         cat(sprintf("eval-nav: real chat at %s (%s), temperature 0\n", baseUrl, model))
     }
 
     totals <- c(PASS = 0L, PARTIAL = 0L, FAIL = 0L)
+    errored <- character(0L)
     for (case in cases) {
         # a fresh conversation per case: cases are independent, and history from an earlier
         # case (e.g. a track loaded in N09) must not leak into the next one
@@ -205,6 +207,7 @@ if (sys.nframe() == 0L) {
             validateActions(raw, state, case$prompt)
         }, error = function(e) {
             message(sprintf("%s: error: %s", case$id, conditionMessage(e)))
+            errored <<- c(errored, case$id)
             list()
         })
         # score the planned calls (zoom/pan as the region R computes), with
@@ -233,4 +236,9 @@ if (sys.nframe() == 0L) {
     }
     cat(sprintf("TOTAL: %d PASS / %d PARTIAL / %d FAIL (of %d)\n",
         totals[["PASS"]], totals[["PARTIAL"]], totals[["FAIL"]], length(cases)))
+    if (length(errored) > 0L) {
+        message(sprintf("%d case(s) got no usable reply: %s",
+            length(errored), toString(errored)))
+        quit(status = 1L)
+    }
 }
