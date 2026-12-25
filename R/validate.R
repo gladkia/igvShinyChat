@@ -95,8 +95,10 @@
 #' @noRd
 .validateRegion <- function(a) {
     region <- trimws(if (.isString(a[["region"]])) a[["region"]] else "")
-    if (grepl("^[A-Za-z0-9_.-]+(:[0-9,]+(-[0-9,]+)?)?$", region)) {
-        # commas can only be thousands separators here
+    # a coordinate: plain digits, or groups of three with thousands separators
+    num <- "([0-9]+|[0-9]{1,3}(,[0-9]{3})+)"
+    # perl: R's default engine miscounts the nested {3} and accepts "55019017,55211628"
+    if (grepl(sprintf("^[A-Za-z0-9_.-]+(:%s(-%s)?)?$", num, num), region, perl = TRUE)) {
         region <- gsub(",", "", region, fixed = TRUE)
         # a window must also make sense: start >= 1 and end >= start
         if (!grepl(":", region, fixed = TRUE) || grepl(":0*[1-9][0-9]*$", region) ||

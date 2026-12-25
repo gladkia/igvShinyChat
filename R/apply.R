@@ -137,7 +137,9 @@
         igvShiny::loadSpliceJunctionTrackFromURL(session, igvId, trackName = name, url = url)
     } else if (identical(type, "variant")) {
         cfg <- list(name = name, url = url, type = "variant", format = "vcf")
-        if (grepl("\\.gz$", .urlPath(url)) || grepl("\\.gz$", url)) {
+        # A .vcf.gz behind a query string is read whole: a presigned signature
+        # covers one object, so its .tbi would be refused and nothing would load.
+        if (grepl("\\.gz$", url)) {
             cfg[["indexURL"]] <- .indexUrl(url, ".tbi")
         } else {
             cfg[["indexed"]] <- FALSE

@@ -1,6 +1,7 @@
 test_that("region: free text and markup become clarify", {
     for (bad in c("<script>alert(1)</script> ; drop", "go to the place", "a b",
-        "drop everything:5-9", "chr1:", "chr1:0", "chr1:,", "chr1:9-5", "chr1:1-2-3")) {
+        "drop everything:5-9", "chr1:", "chr1:0", "chr1:,", "chr1:9-5", "chr1:1-2-3",
+        "chr7:55019017,55211628")) {
         out <- .validateRegion(list(action = "showGenomicRegion", region = bad))
         expect_identical(out[["action"]], "clarify")
     }
@@ -20,10 +21,11 @@ test_that("region: symbols, chromosomes and loci pass, loci are normalised", {
 })
 
 test_that("guard: URL schemes other than http, https and ftp are rejected", {
-    for (url in c("file:///etc/passwd", "javascript:alert(1)", "data:text/plain,x")) {
+    for (url in c("file:///etc/passwd", "javascript:alert", "data:text/plain,x")) {
         actions <- list(list(action = "loadTrack", name = "x", url = url))
         out <- .validateActions(actions, list(), paste("load", url))
         expect_identical(out[[1L]][["action"]], "clarify")
+        expect_match(out[[1L]][["message"]], "must start with")
     }
     url <- "ftp://x.org/a.bam"
     actions <- list(list(action = "loadTrack", name = "x", url = url))
@@ -46,6 +48,10 @@ test_that("guard: every track of a large catalogue can be loaded at once", {
     actions <- lapply(avail, function(tr) list(action = "loadTrack", name = tr[["name"]]))
     out <- .validateActions(actions, list(available_tracks = avail), "load all samples")
     expect_identical(out, actions)
+    over <- rep(actions[1L], .maxActions + length(avail) + 1L)
+    out <- .validateActions(over, list(available_tracks = avail), "load all samples")
+    expect_length(out, 1L)
+    expect_identical(out[[1L]][["action"]], "clarify")
 })
 
 test_that("guard: a catalogue track may have a URL that is not http", {
@@ -67,13 +73,28 @@ test_that("index URL goes on the path, before any query string", {
         "https://x.org/download?file=a.bam.bai")
 })
 
-test_that("variant with a signed .vcf.gz URL gets a tabix index", {
+test_that("variant with a signed .vcf.gz URL is read without an index", {
     sent <- list()
     local_mocked_bindings(loadTrack = function(session, id, config) {
         sent[[length(sent) + 1L]] <<- config
     }, .package = "igvShiny")
     .dispatchLoad("variant", NULL, "igv", "v", "https://x.org/b.vcf.gz?sig=1")
-    expect_identical(sent[[1L]][["indexURL"]], "https://x.org/b.vcf.gz.tbi?sig=1")
+    expect_null(sent[[1L]][["indexURL"]])
+    expect_false(sent[[1L]][["indexed"]])
     .dispatchLoad("variant", NULL, "igv", "v", "https://x.org/get?file=b.vcf.gz")
     expect_identical(sent[[2L]][["indexURL"]], "https://x.org/get?file=b.vcf.gz.tbi")
+})
+
+test_that("BAM, CRAM and GFF3 loads put the index extension on the file name", {
+    sent <- list()
+    record <- function(session, id, trackName, ..., indexURL) {
+        sent[[trackName]] <<- indexURL
+    }
+    local_mocked_bindings(loadBamTrackFromURL = record, loadCramTrackFromURL = record,
+        loadGFF3TrackFromURL = record, .package = "igvShiny")
+    .dispatchLoad("alignment", NULL, "igv", "b", "https://x.org/a.bam?t=1")
+    .dispatchLoad("cram", NULL, "igv", "c", "https://x.org/a.cram?t=1")
+    .dispatchLoad("gff3", NULL, "igv", "g", "https://x.org/a.gff3.gz?t=1")
+    expect_identical(sent, list(b = "https://x.org/a.bam.bai?t=1",
+        c = "https://x.org/a.cram.crai?t=1", g = "https://x.org/a.gff3.gz.tbi?t=1"))
 })
