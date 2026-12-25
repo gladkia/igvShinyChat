@@ -93,6 +93,18 @@ igvChatServer <- function(id, igvId, chat, tracks = NULL,
     # carries its own deadline token so an expired timer cannot drop a newer
     # request's pending actions.
     pending <- shiny::reactiveVal(NULL)
+    # Loads sent to the browser and not yet confirmed: request id -> names.
+    # igvShiny answers getTrackNames after the loads queued before it have
+    # finished, so the reply tells which tracks are really there.
+    checks <- new.env(parent = emptyenv())
+    counter <- new.env(parent = emptyenv())
+    counter$n <- 0L
+    checkLoads <- function(names) {
+        counter$n <- counter$n + 1L
+        id <- paste0(session$ns("load"), counter$n)
+        assign(id, names, envir = checks)
+        igvShiny::getTrackNames(session, igvId, requestId = id)
+    }
     browserState <- function() {
         list(
             genome = genome,
@@ -112,7 +124,12 @@ igvChatServer <- function(id, igvId, chat, tracks = NULL,
     runActions <- function(actions) {
         state <- browserState()
         parts <- .splitPending(actions)
-        note <- .applyActions(parts$now, session, igvId, state, tracks, loaded)
+        sent <- new.env(parent = emptyenv())
+        note <- .applyActions(parts$now, session, igvId, state, tracks, loaded,
+            onLoad = function(name) assign(name, TRUE, envir = sent))
+        if (length(sent) > 0L) {
+            checkLoads(ls(sent, all.names = TRUE))
+        }
         if (.endsAtCoordinates(parts$now)) {
             # igvShiny reports no locus event after a jump to coordinates, so
             # the next zoom would start from the old window: ask for it.
@@ -199,7 +216,48 @@ igvChatServer <- function(id, igvId, chat, tracks = NULL,
                 conditionMessage(e))
         }))
     }, ignoreInit = TRUE, domain = root)
+    shiny::observeEvent(root$input[[paste0("trackNamesReply.", igvId)]], {
+        reply <- root$input[[paste0("trackNamesReply.", igvId)]]
+        id <- reply[["requestId"]]
+        if (!.isString(id) || !exists(id, envir = checks, inherits = FALSE)) {
+            return()
+        }
+        # a track removed in the meantime is not worth a message
+        names <- intersect(get(id, envir = checks), .trackNames(loaded()))
+        rm(list = id, envir = checks)
+        failed <- setdiff(names, unlist(reply[["trackNames"]]))
+        # keep a name that a newer request is loading again
+        waiting <- unlist(mget(ls(checks), envir = checks), use.names = FALSE)
+        gone <- setdiff(failed, waiting)
+        loaded(Filter(function(tr) !(tr[["name"]] %in% gone), loaded()))
+        if (length(names) > 0L) {
+            ok <- Filter(function(tr) tr[["name"]] %in% setdiff(names, failed), loaded())
+            say(.loadResult(ok, failed))
+        }
+    }, domain = root)
     invisible(NULL)
+}
+
+#' The chat message once igv.js has finished loading tracks
+#'
+#' igv.js adds a BAM or CRAM track without reading it: a wrong address fails
+#' later, when reads are fetched, so those tracks get a caveat.
+#'
+#' @param ok List of the tracks (name, type) now in the browser.
+#' @param failed Names of the tracks that did not load.
+#' @return Character scalar.
+#' @noRd
+.loadResult <- function(ok, failed) {
+    paste(c(
+        if (length(ok) > 0L) sprintf("Added %s to the browser.", toString(.trackNames(ok))),
+        if (any(vapply(ok, function(tr) tr[["type"]] %in% c("alignment", "cram"), logical(1L)))) {
+            "Reads are fetched as you navigate, so a wrong address shows only then."
+        },
+        if (length(failed) > 0L) {
+            sprintf(paste("Could not load %s. Check that the file and its",
+                "index exist and that the server allows access from this page."),
+                toString(failed))
+        }), collapse = "\n")
 }
 
 #' A reactive that changes whenever the widget's locus event fires
