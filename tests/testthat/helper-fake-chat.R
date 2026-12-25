@@ -48,6 +48,7 @@ mockIgv <- function(env) {
         removeTracksByName = record("removeTracksByName"),
         getTrackNames = function(session, id, requestId = NULL) {
             env$requests <- c(env$requests, requestId)
+            env$callsBefore <- c(env$callsBefore, length(env$calls))
         },
         removeUserAddedTracks = record("removeUserAddedTracks"),
         .package = "igvShiny",

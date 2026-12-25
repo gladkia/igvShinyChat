@@ -74,7 +74,7 @@ test_that("apply: help tracks reflects loads made earlier in the same turn", {
         list(action = "loadTrack", name = "normal.bam"),
         list(action = "help", topic = "tracks")
     ), session, "igv", state, tracksA())
-    expect_match(note, "Currently loaded: normal.bam (alignment).", fixed = TRUE)
+    expect_match(note, "Still loading: normal.bam (alignment).", fixed = TRUE)
 })
 
 test_that("system prompt and structured type carry the help action", {

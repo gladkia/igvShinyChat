@@ -90,7 +90,8 @@
 #' @param session The Shiny session.
 #' @param igvId Widget outputId.
 #' @param tracks Available-tracks data frame or NULL.
-#' @return List with ok (logical), track (list with name and type) and note.
+#' @return List with ok (logical), track (list with name, type and loading,
+#'   which stays TRUE until the browser confirms the track) and note.
 #' @noRd
 .loadTrackAction <- function(a, session, igvId, tracks) {
     name <- a[["name"]]
@@ -111,7 +112,7 @@
         TRUE
     }, error = function(e) FALSE)
     if (isTRUE(ok)) {
-        return(list(ok = TRUE, track = list(name = name, type = type),
+        return(list(ok = TRUE, track = list(name = name, type = type, loading = TRUE),
             note = sprintf("Loading %s...", name)))
     }
     list(ok = FALSE, track = NULL,
@@ -140,8 +141,13 @@
     } else if (identical(type, "bedgraph")) {
         igvShiny::loadBedGraphTrackFromURL(session, igvId, trackName = name, url = url)
     } else if (identical(type, "gff3")) {
+        # Only a compressed file has an index; a plain one is read whole. The
+        # loader has no defaults for the colour, display and window arguments.
+        gz <- grepl("\\.gz$", .urlPath(url))
         igvShiny::loadGFF3TrackFromURL(session, igvId, trackName = name,
-            gff3URL = url, indexURL = .indexUrl(url, ".tbi"))
+            gff3URL = url, indexURL = if (gz) .indexUrl(url, ".tbi") else "",
+            colorTable = list(), colorByAttribute = "", displayMode = "EXPANDED",
+            visibilityWindow = if (gz) 1000000 else -1)
     } else if (identical(type, "junction")) {
         igvShiny::loadSpliceJunctionTrackFromURL(session, igvId, trackName = name, url = url)
     } else if (identical(type, "variant")) {

@@ -36,7 +36,8 @@ browser call.
 
 ## Install
 
-Both packages come from Bioconductor (igvShiny >= 1.10.0, Bioconductor 3.24).
+Both packages come from Bioconductor (igvShiny >= 1.11.5, at present in
+Bioconductor devel).
 
 ```{r install, eval=FALSE}
 if (!requireNamespace("BiocManager", quietly = TRUE))
@@ -151,9 +152,13 @@ to the model: ...") rather than failing silently or crashing the app.
   you paste into the chat. Supported types: alignment (BAM), cram, bedgraph,
   gff3, junction, and variant (VCF). Index files are assumed next to the data
   file (`.bai`, `.crai`, `.tbi`); a `.vcf.gz` needs its `.tbi` beside it, a
-  plain `.vcf`, or a `.vcf.gz` URL with a query string, is read whole. The
-  chat says "Loading ..." at once and reports the result when igv.js is done. Types without a URL loader in igvShiny (e.g.
-  annotation) are reported as unsupported.
+  plain `.vcf` or `.gff3`, or a `.vcf.gz` URL with a query string, is read
+  whole. Types without a URL loader in igvShiny (e.g. annotation) are reported
+  as unsupported.
+- **Report the result of a load**: the chat says "Loading ..." at once, and
+  "Added ..." or "Could not load ..." when igv.js is done. A track whose server
+  never answers stays under "Still loading". igv.js adds a BAM or CRAM track
+  before reading it, so a wrong address shows only when reads are fetched.
 - **Remove tracks** by name, or remove all tracks added in this chat.
 - **Answer help questions**: what tracks are available or loaded, and what
   the chat can do. These answers are written in R from the real browser state

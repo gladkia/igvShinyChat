@@ -93,16 +93,16 @@ igvChatServer <- function(id, igvId, chat, tracks = NULL,
     # carries its own deadline token so an expired timer cannot drop a newer
     # request's pending actions.
     pending <- shiny::reactiveVal(NULL)
-    # Loads sent to the browser and not yet confirmed: request id -> names.
-    # igvShiny answers getTrackNames after the loads queued before it have
-    # finished, so the reply tells which tracks are really there.
+    # Loads sent to the browser and not yet confirmed: track names by request
+    # id, oldest first. igvShiny answers getTrackNames after the loads queued
+    # before it have finished, so the reply tells which tracks are really there.
     checks <- new.env(parent = emptyenv())
-    counter <- new.env(parent = emptyenv())
-    counter$n <- 0L
+    checks$n <- 0L
+    checks$open <- list()
     checkLoads <- function(names) {
-        counter$n <- counter$n + 1L
-        id <- paste0(session$ns("load"), counter$n)
-        assign(id, names, envir = checks)
+        checks$n <- checks$n + 1L
+        id <- paste0(session$ns("load"), checks$n)
+        checks$open[[id]] <- names
         igvShiny::getTrackNames(session, igvId, requestId = id)
     }
     browserState <- function() {
@@ -126,9 +126,9 @@ igvChatServer <- function(id, igvId, chat, tracks = NULL,
         parts <- .splitPending(actions)
         sent <- new.env(parent = emptyenv())
         note <- .applyActions(parts$now, session, igvId, state, tracks, loaded,
-            onLoad = function(name) assign(name, TRUE, envir = sent))
-        if (length(sent) > 0L) {
-            checkLoads(ls(sent, all.names = TRUE))
+            onLoad = function(name) sent$names <- union(sent$names, name))
+        if (length(sent$names) > 0L) {
+            checkLoads(sent$names)
         }
         if (.endsAtCoordinates(parts$now)) {
             # igvShiny reports no locus event after a jump to coordinates, so
@@ -219,17 +219,26 @@ igvChatServer <- function(id, igvId, chat, tracks = NULL,
     shiny::observeEvent(root$input[[paste0("trackNamesReply.", igvId)]], {
         reply <- root$input[[paste0("trackNamesReply.", igvId)]]
         id <- reply[["requestId"]]
-        if (!.isString(id) || !exists(id, envir = checks, inherits = FALSE)) {
+        if (!.isString(id) || !(id %in% names(checks$open))) {
             return()
         }
+        # Replies come in request order. An older request still open was
+        # dropped (the widget rendered again), so this reply settles it too.
+        settled <- seq_len(match(id, names(checks$open)))
         # a track removed in the meantime is not worth a message
-        names <- intersect(get(id, envir = checks), .trackNames(loaded()))
-        rm(list = id, envir = checks)
+        names <- intersect(unlist(checks$open[settled]), .trackNames(loaded()))
+        checks$open <- checks$open[-settled]
         failed <- setdiff(names, unlist(reply[["trackNames"]]))
-        # keep a name that a newer request is loading again
-        waiting <- unlist(mget(ls(checks), envir = checks), use.names = FALSE)
-        gone <- setdiff(failed, waiting)
-        loaded(Filter(function(tr) !(tr[["name"]] %in% gone), loaded()))
+        # leave alone a name that a newer request is loading again
+        done <- setdiff(names, unlist(checks$open))
+        loaded(lapply(
+            Filter(function(tr) !(tr[["name"]] %in% intersect(failed, done)), loaded()),
+            function(tr) {
+                if (tr[["name"]] %in% done) {
+                    tr[["loading"]] <- NULL
+                }
+                tr
+            }))
         if (length(names) > 0L) {
             ok <- Filter(function(tr) tr[["name"]] %in% setdiff(names, failed), loaded())
             say(.loadResult(ok, failed))
@@ -248,10 +257,12 @@ igvChatServer <- function(id, igvId, chat, tracks = NULL,
 #' @return Character scalar.
 #' @noRd
 .loadResult <- function(ok, failed) {
+    reads <- Filter(function(tr) tr[["type"]] %in% c("alignment", "cram"), ok)
     paste(c(
         if (length(ok) > 0L) sprintf("Added %s to the browser.", toString(.trackNames(ok))),
-        if (any(vapply(ok, function(tr) tr[["type"]] %in% c("alignment", "cram"), logical(1L)))) {
-            "Reads are fetched as you navigate, so a wrong address shows only then."
+        if (length(reads) > 0L) {
+            sprintf(paste("Reads of %s are fetched as you navigate, so a wrong",
+                "address shows only then."), toString(.trackNames(reads)))
         },
         if (length(failed) > 0L) {
             sprintf(paste("Could not load %s. Check that the file and its",

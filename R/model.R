@@ -139,6 +139,11 @@
 #' @return Character scalar.
 #' @noRd
 .userMessage <- function(state, prompt) {
+    # the model needs the name (to remove a track), not the load status
+    if (!is.null(state[["loaded_tracks"]])) {
+        state[["loaded_tracks"]] <- lapply(state[["loaded_tracks"]],
+            function(tr) tr[setdiff(names(tr), "loading")])
+    }
     sprintf("Browser state:\n%s\n\nUser request: %s",
         jsonlite::toJSON(state, auto_unbox = TRUE), prompt)
 }
