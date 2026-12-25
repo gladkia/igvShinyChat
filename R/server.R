@@ -93,6 +93,18 @@ igvChatServer <- function(id, igvId, chat, tracks = NULL,
     # carries its own deadline token so an expired timer cannot drop a newer
     # request's pending actions.
     pending <- shiny::reactiveVal(NULL)
+    # Loads sent to the browser and not yet confirmed: track names by request
+    # id, oldest first. igvShiny answers getTrackNames after the loads queued
+    # before it have finished, so the reply tells which tracks are really there.
+    checks <- new.env(parent = emptyenv())
+    checks$n <- 0L
+    checks$open <- list()
+    checkLoads <- function(names) {
+        checks$n <- checks$n + 1L
+        id <- paste0(session$ns("load"), checks$n)
+        checks$open[[id]] <- names
+        igvShiny::getTrackNames(session, igvId, requestId = id)
+    }
     browserState <- function() {
         list(
             genome = genome,
@@ -112,7 +124,12 @@ igvChatServer <- function(id, igvId, chat, tracks = NULL,
     runActions <- function(actions) {
         state <- browserState()
         parts <- .splitPending(actions)
-        note <- .applyActions(parts$now, session, igvId, state, tracks, loaded)
+        sent <- new.env(parent = emptyenv())
+        note <- .applyActions(parts$now, session, igvId, state, tracks, loaded,
+            onLoad = function(name) sent$names <- union(sent$names, name))
+        if (length(sent$names) > 0L) {
+            checkLoads(sent$names)
+        }
         if (.endsAtCoordinates(parts$now)) {
             # igvShiny reports no locus event after a jump to coordinates, so
             # the next zoom would start from the old window: ask for it.
@@ -199,7 +216,59 @@ igvChatServer <- function(id, igvId, chat, tracks = NULL,
                 conditionMessage(e))
         }))
     }, ignoreInit = TRUE, domain = root)
+    shiny::observeEvent(root$input[[paste0("trackNamesReply.", igvId)]], {
+        reply <- root$input[[paste0("trackNamesReply.", igvId)]]
+        id <- reply[["requestId"]]
+        if (!.isString(id) || !(id %in% names(checks$open))) {
+            return()
+        }
+        # Replies come in request order. An older request still open was
+        # dropped (the widget rendered again), so this reply settles it too.
+        settled <- seq_len(match(id, names(checks$open)))
+        # a track removed in the meantime is not worth a message
+        names <- intersect(unlist(checks$open[settled]), .trackNames(loaded()))
+        checks$open <- checks$open[-settled]
+        failed <- setdiff(names, unlist(reply[["trackNames"]]))
+        # leave alone a name that a newer request is loading again
+        done <- setdiff(names, unlist(checks$open))
+        loaded(lapply(
+            Filter(function(tr) !(tr[["name"]] %in% intersect(failed, done)), loaded()),
+            function(tr) {
+                if (tr[["name"]] %in% done) {
+                    tr[["loading"]] <- NULL
+                }
+                tr
+            }))
+        if (length(names) > 0L) {
+            ok <- Filter(function(tr) tr[["name"]] %in% setdiff(names, failed), loaded())
+            say(.loadResult(ok, failed))
+        }
+    }, domain = root)
     invisible(NULL)
+}
+
+#' The chat message once igv.js has finished loading tracks
+#'
+#' igv.js adds a BAM or CRAM track without reading it: a wrong address fails
+#' later, when reads are fetched, so those tracks get a caveat.
+#'
+#' @param ok List of the tracks (name, type) now in the browser.
+#' @param failed Names of the tracks that did not load.
+#' @return Character scalar.
+#' @noRd
+.loadResult <- function(ok, failed) {
+    reads <- Filter(function(tr) tr[["type"]] %in% c("alignment", "cram"), ok)
+    paste(c(
+        if (length(ok) > 0L) sprintf("Added %s to the browser.", toString(.trackNames(ok))),
+        if (length(reads) > 0L) {
+            sprintf(paste("Reads of %s are fetched as you navigate, so a wrong",
+                "address shows only then."), toString(.trackNames(reads)))
+        },
+        if (length(failed) > 0L) {
+            sprintf(paste("Could not load %s. Check that the file and its",
+                "index exist and that the server allows access from this page."),
+                toString(failed))
+        }), collapse = "\n")
 }
 
 #' A reactive that changes whenever the widget's locus event fires

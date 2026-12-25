@@ -13,9 +13,10 @@ and only then calls igvShiny. The model cannot invent track names or URLs.
 ## Install
 
 ```r
-# igvShiny comes from Bioconductor (>= 1.10.0, Bioc 3.24)
+# igvShiny comes from Bioconductor devel (>= 1.11.5)
 if (!requireNamespace("BiocManager", quietly = TRUE))
     install.packages("BiocManager")
+BiocManager::install(version = "devel")
 BiocManager::install("igvShiny")
 
 # then igvShinyChat from GitHub

@@ -80,7 +80,7 @@ test_that("apply: loadTrack by name dispatches to the BAM URL loader", {
         expect_identical(calls[[1L]]$trackName, "normal.bam")
         expect_identical(calls[[1L]]$bamURL, "https://data.example.org/normal.bam")
         expect_identical(calls[[1L]]$indexURL, "https://data.example.org/normal.bam.bai")
-        expect_identical(note, "Loaded normal.bam.")
+        expect_identical(note, "Loading normal.bam...")
         expect_identical(.trackNames(loaded()), "normal.bam")
     })
 })
@@ -104,7 +104,7 @@ test_that("apply: bedgraph and explicit-URL loads use the right loaders", {
         list(list(action = "loadTrack", name = "coverage_C", url = "https://x.org/r.bw")),
         session, "igv", state, tracks)
     expect_identical(bgCalls[[2L]]$trackName, "coverage_C")
-    expect_identical(note, "Loaded coverage_C.")
+    expect_identical(note, "Loading coverage_C...")
 })
 
 test_that("apply: types without a URL loader become unsupported", {
@@ -129,7 +129,7 @@ test_that("apply: a VCF loads by url, with an index only when gzipped", {
         list(action = "loadTrack", name = "variants.vcf"),
         list(action = "loadTrack", name = "v2", url = "https://x.org/b.vcf.gz")),
         session, "igv", state, tracksA())
-    expect_match(note, "Loaded variants.vcf.", fixed = TRUE)
+    expect_match(note, "Loading variants.vcf...", fixed = TRUE)
     expect_identical(sent[[1L]]$type, "variant")
     expect_false(sent[[1L]]$indexed)
     expect_identical(sent[[2L]]$indexURL, "https://x.org/b.vcf.gz.tbi")

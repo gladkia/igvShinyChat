@@ -14,9 +14,12 @@
 #' @param tracks Data frame of available tracks (name, type, url), or NULL.
 #' @param loaded Reactive value holding the list of tracks this chat loaded;
 #'   updated in place after load and remove actions.
+#' @param onLoad Function called with the name of each track whose load was
+#'   sent to the browser, or NULL. igv.js loads it later and may fail.
 #' @return Character scalar, the message to show in the chat.
 #' @noRd
-.applyActions <- function(actions, session, igvId, state, tracks = NULL, loaded = NULL) {
+.applyActions <- function(actions, session, igvId, state, tracks = NULL, loaded = NULL,
+    onLoad = NULL) {
     planned <- .planActions(actions, state)
     notes <- character(0L)
     loadedTracks <- state[["loaded_tracks"]]
@@ -26,6 +29,9 @@
     for (a in planned) {
         res <- .applyOne(a, session, igvId, tracks, loadedTracks, state)
         loadedTracks <- res[["loaded"]]
+        if (!is.null(onLoad) && !is.null(res[["loading"]])) {
+            onLoad(res[["loading"]])
+        }
         notes <- c(notes, res[["note"]])
     }
     if (!is.null(loaded)) {
@@ -42,11 +48,13 @@
 #' @param tracks Available-tracks data frame or NULL.
 #' @param loadedTracks List of tracks loaded by this chat so far.
 #' @param state Browser state list, used to build help replies.
-#' @return List with the updated loaded list and the note to show.
+#' @return List with the updated loaded list, the note to show and the name
+#'   of the track being loaded (NULL when none).
 #' @noRd
 .applyOne <- function(a, session, igvId, tracks, loadedTracks, state) {
     name <- a[["action"]]
     note <- NULL
+    loading <- NULL
     if (identical(name, "showGenomicRegion")) {
         igvShiny::showGenomicRegion(session, igvId, a[["region"]])
         note <- sprintf("Showing %s.", a[["region"]])
@@ -55,6 +63,7 @@
         note <- res[["note"]]
         if (isTRUE(res[["ok"]])) {
             loadedTracks <- .addLoaded(loadedTracks, res[["track"]])
+            loading <- a[["name"]]
         }
     } else if (identical(name, "removeTracksByName")) {
         nms <- a[["trackNames"]]
@@ -72,7 +81,7 @@
     } else if (identical(name, "clarify") || identical(name, "unsupported")) {
         note <- a[["message"]]
     }
-    list(loaded = loadedTracks, note = note)
+    list(loaded = loadedTracks, note = note, loading = loading)
 }
 
 #' Load one track through the right igvShiny URL loader
@@ -81,7 +90,8 @@
 #' @param session The Shiny session.
 #' @param igvId Widget outputId.
 #' @param tracks Available-tracks data frame or NULL.
-#' @return List with ok (logical), track (list with name and type) and note.
+#' @return List with ok (logical), track (list with name, type and loading,
+#'   which stays TRUE until the browser confirms the track) and note.
 #' @noRd
 .loadTrackAction <- function(a, session, igvId, tracks) {
     name <- a[["name"]]
@@ -102,8 +112,8 @@
         TRUE
     }, error = function(e) FALSE)
     if (isTRUE(ok)) {
-        return(list(ok = TRUE, track = list(name = name, type = type),
-            note = sprintf("Loaded %s.", name)))
+        return(list(ok = TRUE, track = list(name = name, type = type, loading = TRUE),
+            note = sprintf("Loading %s...", name)))
     }
     list(ok = FALSE, track = NULL,
         note = sprintf("Tracks of type \"%s\" cannot be loaded from a URL in igvShiny.", type))
@@ -131,8 +141,13 @@
     } else if (identical(type, "bedgraph")) {
         igvShiny::loadBedGraphTrackFromURL(session, igvId, trackName = name, url = url)
     } else if (identical(type, "gff3")) {
+        # Only a compressed file has an index; a plain one is read whole. The
+        # loader has no defaults for the colour, display and window arguments.
+        gz <- grepl("\\.gz$", .urlPath(url))
         igvShiny::loadGFF3TrackFromURL(session, igvId, trackName = name,
-            gff3URL = url, indexURL = .indexUrl(url, ".tbi"))
+            gff3URL = url, indexURL = if (gz) .indexUrl(url, ".tbi") else "",
+            colorTable = list(), colorByAttribute = "", displayMode = "EXPANDED",
+            visibilityWindow = if (gz) 1000000 else -1)
     } else if (identical(type, "junction")) {
         igvShiny::loadSpliceJunctionTrackFromURL(session, igvId, trackName = name, url = url)
     } else if (identical(type, "variant")) {

@@ -1,5 +1,5 @@
-# Small CI: ubuntu only (repo private; macOS minutes cost 10x), R release,
-# deps from CRAN + Bioconductor (igvShiny is a Bioconductor package).
+# Ubuntu only (repo private; macOS minutes cost 10x), Bioc devel only: the
+# package needs igvShiny >= 1.11.5, which no Bioc release has yet.
 name: R-CMD-check
 
 on:
@@ -8,38 +8,6 @@ on:
   pull_request:
 
 jobs:
-  check:
-    runs-on: ubuntu-latest
-    env:
-      GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
-      R_KEEP_PKG_SOURCE: yes
-      # igvShiny >= 1.10.0; R 4.6 defaults to Bioc 3.23
-      R_BIOC_VERSION: "3.24"
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: r-lib/actions/setup-r@v2
-        with:
-          r-version: release
-          use-public-rspm: true
-
-      - uses: r-lib/actions/setup-r-dependencies@v2
-        with:
-          extra-packages: any::rcmdcheck, any::gDRstyle
-          needs: check
-
-      - name: Lint (gDRstyle)
-        run: Rscript -e 'gDRstyle::lintPkgDirs(".")'
-
-      - name: R CMD check
-        run: Rscript -e 'rcmdcheck::rcmdcheck(args = c("--no-manual", "--as-cran"), error_on = "warning", check_dir = "check")'
-
-      - uses: actions/upload-artifact@v4
-        if: failure()
-        with:
-          name: check-results
-          path: check
-
   # What a Bioconductor submission is checked with: Bioc devel, R CMD check on
   # the built tarball and BiocCheck for a new package.
   bioc-devel:
@@ -53,7 +21,7 @@ jobs:
 
       - name: Install dependencies
         run: |
-          BiocManager::install(c("remotes", "rcmdcheck", "BiocCheck"), update = FALSE, ask = FALSE)
+          BiocManager::install(c("remotes", "rcmdcheck", "BiocCheck", "gDRstyle"), update = FALSE, ask = FALSE)
           remotes::install_deps(dependencies = TRUE, repos = BiocManager::repositories(), upgrade = "never")
           # install_deps() only warns about a package it cannot find
           deps <- remotes::local_package_deps(dependencies = TRUE)
@@ -61,6 +29,9 @@ jobs:
           if (length(missing) > 0L) stop("not installed: ", toString(missing))
           message("Bioc ", BiocManager::version(), ", igvShiny ", packageVersion("igvShiny"))
         shell: Rscript {0}
+
+      - name: Lint (gDRstyle)
+        run: Rscript -e 'gDRstyle::lintPkgDirs(".")'
 
       - name: R CMD build and check
         run: |

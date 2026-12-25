@@ -56,10 +56,14 @@
         parts <- c(parts, sprintf("Available tracks you can load: %s.",
             toString(fmt(avail))))
     }
-    if (length(loaded) > 0L) {
-        parts <- c(parts, sprintf("Currently loaded: %s.", toString(fmt(loaded))))
+    loading <- vapply(loaded, function(tr) isTRUE(tr[["loading"]]), logical(1L))
+    if (any(!loading)) {
+        parts <- c(parts, sprintf("Currently loaded: %s.", toString(fmt(loaded[!loading]))))
     } else {
         parts <- c(parts, "No tracks are loaded yet.")
+    }
+    if (any(loading)) {
+        parts <- c(parts, sprintf("Still loading: %s.", toString(fmt(loaded[loading]))))
     }
     paste(parts, collapse = "\n")
 }
