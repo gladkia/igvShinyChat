@@ -29,7 +29,7 @@ library(shiny)
 library(igvShiny)
 library(igvShinyChat)
 
-ui <- fluidPage(
+ui <- bslib::page_fluid(  # shinychat needs Bootstrap 5
     fluidRow(
         column(8, igvShinyOutput("igv", height = "600px")),
         column(4, igvChatUI("nav"))
