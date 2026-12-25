@@ -1,4 +1,5 @@
-#' Most actions accepted from one model reply
+#' Most actions accepted from one model reply, on top of one per available
+#' track ("load all samples" is one action per track)
 #' @noRd
 .maxActions <- 10L
 
@@ -21,10 +22,6 @@
     if (!is.list(actions) || length(actions) == 0L) {
         return(.clarifyFallback())
     }
-    if (length(actions) > .maxActions) {
-        return(list(.clarifyAction(sprintf(
-            "That is more than %d steps at once; could you split it up?", .maxActions))))
-    }
     if (!is.character(userPrompt) || length(userPrompt) != 1L || is.na(userPrompt)) {
         userPrompt <- ""
     }
@@ -32,6 +29,11 @@
     avail <- state[["available_tracks"]]
     if (is.null(avail)) {
         avail <- list()
+    }
+    limit <- .maxActions + length(avail)
+    if (length(actions) > limit) {
+        return(list(.clarifyAction(sprintf(
+            "That is more than %d steps at once; could you split it up?", limit))))
     }
     out <- lapply(actions, function(a) {
         .validateOne(a, loaded, avail, userPrompt)
@@ -83,26 +85,28 @@
 #' Validate a showGenomicRegion action
 #'
 #' The region must be a gene symbol or chromosome name (letters, digits and
-#' \code{_ . -} only) or a \code{chr:start-end} locus; thousands separators
-#' in a locus are removed. Anything else becomes a clarify, so free text
-#' never reaches igvShiny as a region.
+#' \code{_ . -} only), alone or followed by a position (\code{chr:pos}) or a
+#' window (\code{chr:start-end}); thousands separators in the coordinates are
+#' removed. Anything else becomes a clarify, so free text never reaches
+#' igvShiny as a region.
 #'
 #' @param a Action list.
 #' @return The action (region normalised) or a clarify replacement.
 #' @noRd
 .validateRegion <- function(a) {
     region <- trimws(if (.isString(a[["region"]])) a[["region"]] else "")
-    if (grepl("^[A-Za-z0-9_.-]+$", region)) {
-        a[["region"]] <- region
-        return(a)
-    }
-    parts <- .parseLocus(region)
-    if (!is.null(parts)) {
-        a[["region"]] <- .formatLocus(parts[["chr"]], parts[["start"]], parts[["end"]])
-        return(a)
+    if (grepl("^[A-Za-z0-9_.-]+(:[0-9,]+(-[0-9,]+)?)?$", region)) {
+        # commas can only be thousands separators here
+        region <- gsub(",", "", region, fixed = TRUE)
+        # a window must also make sense: start >= 1 and end >= start
+        if (!grepl(":", region, fixed = TRUE) || grepl(":0*[1-9][0-9]*$", region) ||
+            !is.null(.parseLocus(region))) {
+            a[["region"]] <- region
+            return(a)
+        }
     }
     .clarifyAction(paste("Which region should I show? Give a gene symbol,",
-        "a chromosome, or chr:start-end."))
+        "a chromosome, chr:position or chr:start-end."))
 }
 
 #' Validate a zoom action
@@ -146,7 +150,8 @@
 #' the model produced on its own is a fabrication: igvShiny would go and
 #' fetch it. A catalogue name echoed together with its own listed URL is
 #' normalised to a load by name; a catalogue name with a different URL is
-#' ambiguous and becomes clarify.
+#' ambiguous and becomes clarify. Only a URL from the user must be http(s) or
+#' ftp: catalogue URLs are the app author's and may be relative or gs://.
 #'
 #' @param a Action list.
 #' @param avail List of available-track lists (name, type, url).
@@ -161,10 +166,6 @@
     }
     if (!is.null(url) && !.isString(url)) {
         return(.clarifyAction("That track URL does not look right, could you rephrase?"))
-    }
-    if (.isString(url) && !.isHttpUrl(url)) {
-        return(.clarifyAction(
-            "Track URLs must start with http://, https:// or ftp://."))
     }
     availNames <- .trackNames(avail)
     if (name %in% availNames) {
@@ -182,6 +183,10 @@
             name)))
     }
     if (.isString(url) && .urlInPrompt(url, userPrompt)) {
+        if (!.isHttpUrl(url)) {
+            return(.clarifyAction(
+                "Track URLs must start with http://, https:// or ftp://."))
+        }
         return(a)
     }
     .clarifyAction(sprintf("There is no track named \"%s\" in this session.", name))

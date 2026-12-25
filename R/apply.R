@@ -137,7 +137,7 @@
         igvShiny::loadSpliceJunctionTrackFromURL(session, igvId, trackName = name, url = url)
     } else if (identical(type, "variant")) {
         cfg <- list(name = name, url = url, type = "variant", format = "vcf")
-        if (grepl("\\.gz$", .urlPath(url))) {
+        if (grepl("\\.gz$", .urlPath(url)) || grepl("\\.gz$", url)) {
             cfg[["indexURL"]] <- .indexUrl(url, ".tbi")
         } else {
             cfg[["indexed"]] <- FALSE
@@ -160,8 +160,9 @@
 
 #' URL of an index file stored next to the data file
 #'
-#' The extension goes on the path, before any query string (signed URLs,
-#' e.g. S3), which is carried over unchanged to the index.
+#' When the path names the data file, the extension goes on the path and the
+#' query string (e.g. an access token) is carried over unchanged. Otherwise
+#' (\code{download?file=a.bam}) the extension goes at the end of the URL.
 #'
 #' @param url Data file URL.
 #' @param ext Index extension, e.g. ".bai".
@@ -169,6 +170,9 @@
 #' @noRd
 .indexUrl <- function(url, ext) {
     path <- .urlPath(url)
+    if (!grepl("\\.(bam|cram|b?gz)$", path, ignore.case = TRUE)) {
+        return(paste0(url, ext))
+    }
     paste0(path, ext, substring(url, nchar(path) + 1L))
 }
 

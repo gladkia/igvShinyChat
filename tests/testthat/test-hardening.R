@@ -1,18 +1,22 @@
 test_that("region: free text and markup become clarify", {
-    for (bad in c("<script>alert(1)</script> ; drop", "go to the place", "chr1:100", "a b")) {
+    for (bad in c("<script>alert(1)</script> ; drop", "go to the place", "a b",
+        "drop everything:5-9", "chr1:", "chr1:0", "chr1:,", "chr1:9-5", "chr1:1-2-3")) {
         out <- .validateRegion(list(action = "showGenomicRegion", region = bad))
         expect_identical(out[["action"]], "clarify")
     }
 })
 
 test_that("region: symbols, chromosomes and loci pass, loci are normalised", {
-    for (ok in c("BRCA1", "HLA-A", "chr7", "chrUn_gl000220", "all")) {
+    for (ok in c("BRCA1", "HLA-A", "chr7", "chrUn_gl000220", "all",
+        "chr7:55249071", "chr7:5-9")) {
         a <- list(action = "showGenomicRegion", region = ok)
         expect_identical(.validateRegion(a), a)
     }
     out <- .validateRegion(list(action = "showGenomicRegion",
         region = "chr7:55,019,017-55,211,628"))
     expect_identical(out[["region"]], "chr7:55019017-55211628")
+    out <- .validateRegion(list(action = "showGenomicRegion", region = " chr7:55,249,071 "))
+    expect_identical(out[["region"]], "chr7:55249071")
 })
 
 test_that("guard: URL schemes other than http, https and ftp are rejected", {
@@ -35,12 +39,32 @@ test_that("guard: an oversized action list becomes one clarify", {
     expect_length(.validateActions(ok, list(), "hi"), .maxActions)
 })
 
+test_that("guard: every track of a large catalogue can be loaded at once", {
+    avail <- lapply(seq_len(.maxActions + 2L), function(i) {
+        list(name = paste0("s", i), type = "alignment", url = paste0("https://x.org/", i, ".bam"))
+    })
+    actions <- lapply(avail, function(tr) list(action = "loadTrack", name = tr[["name"]]))
+    out <- .validateActions(actions, list(available_tracks = avail), "load all samples")
+    expect_identical(out, actions)
+})
+
+test_that("guard: a catalogue track may have a URL that is not http", {
+    for (url in c("gs://bucket/a.bam", "session/abc/dataobj/a.bam?w=1")) {
+        state <- list(available_tracks = list(list(name = "s1", type = "alignment", url = url)))
+        out <- .validateActions(list(list(action = "loadTrack", name = "s1", url = url)),
+            state, "load s1")
+        expect_identical(out, list(list(action = "loadTrack", name = "s1")))
+    }
+})
+
 test_that("index URL goes on the path, before any query string", {
     expect_identical(.indexUrl("https://x.org/a.bam", ".bai"), "https://x.org/a.bam.bai")
     expect_identical(.indexUrl("https://b.s3.amazonaws.com/a.bam?X-Amz-Signature=abc", ".bai"),
         "https://b.s3.amazonaws.com/a.bam.bai?X-Amz-Signature=abc")
     expect_identical(.indexUrl("https://x.org/a.vcf.gz#frag", ".tbi"),
         "https://x.org/a.vcf.gz.tbi#frag")
+    expect_identical(.indexUrl("https://x.org/download?file=a.bam", ".bai"),
+        "https://x.org/download?file=a.bam.bai")
 })
 
 test_that("variant with a signed .vcf.gz URL gets a tabix index", {
@@ -50,4 +74,6 @@ test_that("variant with a signed .vcf.gz URL gets a tabix index", {
     }, .package = "igvShiny")
     .dispatchLoad("variant", NULL, "igv", "v", "https://x.org/b.vcf.gz?sig=1")
     expect_identical(sent[[1L]][["indexURL"]], "https://x.org/b.vcf.gz.tbi?sig=1")
+    .dispatchLoad("variant", NULL, "igv", "v", "https://x.org/get?file=b.vcf.gz")
+    expect_identical(sent[[2L]][["indexURL"]], "https://x.org/get?file=b.vcf.gz.tbi")
 })
