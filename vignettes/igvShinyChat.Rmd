@@ -156,8 +156,10 @@ to the model: ...") rather than failing silently or crashing the app.
   whole. Types without a URL loader in igvShiny (e.g. annotation) are reported
   as unsupported.
 - **Report the result of a load**: the chat says "Loading ..." at once, and
-  "Added ..." or "Could not load ..." when igv.js is done. A track whose server
-  never answers stays under "Still loading". igv.js adds a BAM or CRAM track
+  "Added ..." or "Could not load ..." when igv.js is done. While a server
+  does not answer, its track and those requested after it stay under "Still
+  loading"; so do tracks being loaded when the app draws the browser again,
+  until the next load. igv.js adds a BAM or CRAM track
   before reading it, so a wrong address shows only when reads are fetched.
 - **Remove tracks** by name, or remove all tracks added in this chat.
 - **Answer help questions**: what tracks are available or loaded, and what

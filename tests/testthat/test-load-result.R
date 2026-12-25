@@ -138,4 +138,6 @@ test_that("a GFF3 track goes through the real igvShiny loader", {
     .dispatchLoad("gff3", session, "igv", "g", "https://x.org/a.gff3.gz")
     .dispatchLoad("gff3", session, "igv", "g", "https://x.org/a.gff3")
     expect_identical(vapply(sent, `[[`, "", "indexURL"), c("https://x.org/a.gff3.gz.tbi", ""))
+    # a plain file is read whole, so it is drawn at any zoom
+    expect_identical(vapply(sent, `[[`, 0, "visibilityWindow"), c(1000000, -1))
 })
