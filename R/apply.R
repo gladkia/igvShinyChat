@@ -124,21 +124,23 @@
 .dispatchLoad <- function(type, session, igvId, name, url) {
     if (identical(type, "alignment")) {
         igvShiny::loadBamTrackFromURL(session, igvId, trackName = name,
-            bamURL = url, indexURL = paste0(url, ".bai"))
+            bamURL = url, indexURL = .indexUrl(url, ".bai"))
     } else if (identical(type, "cram")) {
         igvShiny::loadCramTrackFromURL(session, igvId, trackName = name,
-            cramURL = url, indexURL = paste0(url, ".crai"))
+            cramURL = url, indexURL = .indexUrl(url, ".crai"))
     } else if (identical(type, "bedgraph")) {
         igvShiny::loadBedGraphTrackFromURL(session, igvId, trackName = name, url = url)
     } else if (identical(type, "gff3")) {
         igvShiny::loadGFF3TrackFromURL(session, igvId, trackName = name,
-            gff3URL = url, indexURL = paste0(url, ".tbi"))
+            gff3URL = url, indexURL = .indexUrl(url, ".tbi"))
     } else if (identical(type, "junction")) {
         igvShiny::loadSpliceJunctionTrackFromURL(session, igvId, trackName = name, url = url)
     } else if (identical(type, "variant")) {
         cfg <- list(name = name, url = url, type = "variant", format = "vcf")
+        # A .vcf.gz behind a query string is read whole: a presigned signature
+        # covers one object, so its .tbi would be refused and nothing would load.
         if (grepl("\\.gz$", url)) {
-            cfg[["indexURL"]] <- paste0(url, ".tbi")
+            cfg[["indexURL"]] <- .indexUrl(url, ".tbi")
         } else {
             cfg[["indexed"]] <- FALSE
         }
@@ -147,6 +149,33 @@
         stop(sprintf("no URL loader for track type \"%s\"", type))
     }
     invisible(NULL)
+}
+
+#' The part of a URL before any query string or fragment
+#'
+#' @param url Character scalar.
+#' @return Character scalar.
+#' @noRd
+.urlPath <- function(url) {
+    sub("[?#].*$", "", url)
+}
+
+#' URL of an index file stored next to the data file
+#'
+#' When the path names the data file, the extension goes on the path and the
+#' query string (e.g. an access token) is carried over unchanged. Otherwise
+#' (\code{download?file=a.bam}) the extension goes at the end of the URL.
+#'
+#' @param url Data file URL.
+#' @param ext Index extension, e.g. ".bai".
+#' @return Character scalar.
+#' @noRd
+.indexUrl <- function(url, ext) {
+    path <- .urlPath(url)
+    if (!grepl("\\.(bam|cram|b?gz)$", path, ignore.case = TRUE)) {
+        return(paste0(url, ext))
+    }
+    paste0(path, ext, substring(url, nchar(path) + 1L))
 }
 
 #' Guess a track type from a user-supplied URL's extension

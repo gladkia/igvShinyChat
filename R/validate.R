@@ -1,3 +1,8 @@
+#' Most actions accepted from one model reply, on top of one per available
+#' track ("load all samples" is one action per track)
+#' @noRd
+.maxActions <- 10L
+
 #' Validate actions against the browser state and the user prompt
 #'
 #' The track guard, in code rather than in the prompt: the model may only
@@ -24,6 +29,11 @@
     avail <- state[["available_tracks"]]
     if (is.null(avail)) {
         avail <- list()
+    }
+    limit <- .maxActions + length(avail)
+    if (length(actions) > limit) {
+        return(list(.clarifyAction(sprintf(
+            "That is more than %d steps at once; could you split it up?", limit))))
     }
     out <- lapply(actions, function(a) {
         .validateOne(a, loaded, avail, userPrompt)
@@ -74,14 +84,31 @@
 
 #' Validate a showGenomicRegion action
 #'
+#' The region must be a gene symbol or chromosome name (letters, digits and
+#' \code{_ . -} only), alone or followed by a position (\code{chr:pos}) or a
+#' window (\code{chr:start-end}); thousands separators in the coordinates are
+#' removed. Anything else becomes a clarify, so free text never reaches
+#' igvShiny as a region.
+#'
 #' @param a Action list.
-#' @return The action or a clarify replacement.
+#' @return The action (region normalised) or a clarify replacement.
 #' @noRd
 .validateRegion <- function(a) {
-    if (!.isString(a[["region"]])) {
-        return(.clarifyAction("Which region should I show?"))
+    region <- trimws(if (.isString(a[["region"]])) a[["region"]] else "")
+    # a coordinate: plain digits, or groups of three with thousands separators
+    num <- "([0-9]+|[0-9]{1,3}(,[0-9]{3})+)"
+    # perl: R's default engine miscounts the nested {3} and accepts "55019017,55211628"
+    if (grepl(sprintf("^[A-Za-z0-9_.-]+(:%s(-%s)?)?$", num, num), region, perl = TRUE)) {
+        region <- gsub(",", "", region, fixed = TRUE)
+        # a window must also make sense: start >= 1 and end >= start
+        if (!grepl(":", region, fixed = TRUE) || grepl(":0*[1-9][0-9]*$", region) ||
+            !is.null(.parseLocus(region))) {
+            a[["region"]] <- region
+            return(a)
+        }
     }
-    a
+    .clarifyAction(paste("Which region should I show? Give a gene symbol,",
+        "a chromosome, chr:position or chr:start-end."))
 }
 
 #' Validate a zoom action
@@ -125,7 +152,8 @@
 #' the model produced on its own is a fabrication: igvShiny would go and
 #' fetch it. A catalogue name echoed together with its own listed URL is
 #' normalised to a load by name; a catalogue name with a different URL is
-#' ambiguous and becomes clarify.
+#' ambiguous and becomes clarify. Only a URL from the user must be http(s) or
+#' ftp: catalogue URLs are the app author's and may be relative or gs://.
 #'
 #' @param a Action list.
 #' @param avail List of available-track lists (name, type, url).
@@ -157,9 +185,22 @@
             name)))
     }
     if (.isString(url) && .urlInPrompt(url, userPrompt)) {
+        if (!.isHttpUrl(url)) {
+            return(.clarifyAction(
+                "Track URLs must start with http://, https:// or ftp://."))
+        }
         return(a)
     }
     .clarifyAction(sprintf("There is no track named \"%s\" in this session.", name))
+}
+
+#' Test for an http(s) or ftp URL without whitespace
+#'
+#' @param url Character scalar.
+#' @return TRUE when url has an allowed scheme.
+#' @noRd
+.isHttpUrl <- function(url) {
+    grepl("^(https?|ftp)://[^[:space:]]+$", url, ignore.case = TRUE)
 }
 
 #' Test whether a URL appears as a discrete token of the user prompt

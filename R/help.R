@@ -14,7 +14,7 @@
     }
     paste(
         "Here is what I can do:",
-        "- navigate: go to a gene, a chromosome, or chr:start-end coordinates",
+        "- navigate: go to a gene, a chromosome, chr:position or chr:start-end",
         "- zoom in or out by a factor",
         "- pan left or right by screen widths",
         "- load a track from the list of available tracks, or from a URL you give me",

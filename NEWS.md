@@ -1,3 +1,5 @@
 ## igvShinyChat 0.99.0
 * Prepare the first Bioconductor submission (version 0.99.0, URL and BugReports, evaluated vignette code)
 * Add a chat panel (`igvChatUI()` / `igvChatServer()`) that turns plain-language requests into validated igvShiny calls
+* Harden validation: a region must be a gene symbol, chromosome, `chr:position` or `chr:start-end`; track URLs given by the user must be http(s) or ftp; the number of actions per model reply is limited
+* Fix index URLs of BAM, CRAM and GFF3 files with an access token in the query string: the extension now goes on the file name
