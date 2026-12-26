@@ -34,3 +34,18 @@ test_that("currentLocus prefers the exact widget id over another widget", {
         expect_identical(.currentLocus(session$input, "igv", session), "chr1:100-200")
     })
 })
+
+test_that("the chat asks for the window when its own widget is ready", {
+    asked <- character(0L)
+    local_mocked_bindings(getGenomicRegion = function(session, id, ...) asked <<- c(asked, id),
+        .package = "igvShiny")
+    app <- shiny::shinyApp(shiny::fluidPage(), function(input, output, session) {
+        igvChatServer("nav", igvId = "mod-igv", chat = fakeChat(list()))
+    })
+    shiny::testServer(app, {
+        session$setInputs(igvReady = "other")
+        expect_length(asked, 0L)
+        session$setInputs(igvReady = "mod-igv")
+        expect_identical(asked, "mod-igv")
+    })
+})

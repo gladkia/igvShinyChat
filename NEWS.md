@@ -5,3 +5,4 @@
 * Report a track as added only after igv.js has added it, and say when a load failed (needs igvShiny 1.11.5)
 * Fix loading of GFF3 tracks, which always failed; a plain `.gff3` file is read whole, without an index
 * Fix index URLs of BAM, CRAM and GFF3 files with an access token in the query string: the extension now goes on the file name
+* Fix zoom and pan as the first request in a session: the chat asks the browser for its window at the start (an app that starts at coordinates)
