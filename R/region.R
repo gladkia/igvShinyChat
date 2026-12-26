@@ -1,3 +1,5 @@
+# Assisted-by: Qwen (Alibaba), Claude Code (Anthropic)
+
 #' Zoom a genomic region around its center
 #'
 #' Arithmetic on a "chr:start-end" locus (thousands separators allowed).

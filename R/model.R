@@ -1,3 +1,5 @@
+# Assisted-by: Qwen (Alibaba), Claude Code (Anthropic)
+
 #' The system prompt for the navigation model
 #'
 #' Ports the behaviour rules of the llm-navigate.sh prototype (schema v2,

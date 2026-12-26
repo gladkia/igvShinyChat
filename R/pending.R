@@ -1,3 +1,5 @@
+# Assisted-by: Qwen (Alibaba), Claude Code (Anthropic)
+
 #' Split validated actions into an immediate part and a deferred tail
 #'
 #' After a showGenomicRegion whose region is not a "chr:start-end" window

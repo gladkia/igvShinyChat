@@ -8,7 +8,7 @@ reach, including a local one, so what you type can stay on your machine.
 
 The model proposes JSON actions; R parses, validates them against the real
 browser state (and your own words), computes all zoom/pan coordinates itself,
-and only then calls igvShiny. The model cannot invent track names or URLs.
+and only then calls igvShiny. Invented track names and URLs are rejected.
 
 ![The chat moves an igvShiny browser, loads a track, asks back about an unknown one](dev/film/demo.gif)
 
@@ -24,7 +24,7 @@ BiocManager::install(version = "devel")
 BiocManager::install("igvShiny")
 
 # then igvShinyChat from GitHub
-remotes::install_github("gladkia/igvShinyChat")
+remotes::install_github("gladkia/igvShinyChat", build_vignettes = TRUE)
 ```
 
 ## Minimal app
@@ -67,7 +67,13 @@ A fuller example (with a track catalogue) ships in
 
 See `vignette("igvShinyChat")` for choosing a model (local first, hosted second),
 what the chat can and cannot do, and exactly what is sent to the model.
-Online: <https://gladkia.github.io/igvShinyChat/articles/igvShinyChat.html>.
+
+## AI use
+
+Assisted-by: Qwen (Alibaba) and Claude Code (Anthropic). Much of the code, tests
+and documentation was written with these tools under the maintainers' direction.
+AI tools were also used for code review. The maintainers take full responsibility
+for the code and its maintenance. No third-party code is included.
 
 ## License
 

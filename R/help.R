@@ -1,3 +1,5 @@
+# Assisted-by: Qwen (Alibaba), Claude Code (Anthropic)
+
 #' Build the reply to a help action from the real browser state
 #'
 #' The model only picks the topic; the answer text is built here in R from

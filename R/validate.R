@@ -1,3 +1,5 @@
+# Assisted-by: Qwen (Alibaba), Claude Code (Anthropic)
+
 #' Most actions accepted from one model reply, on top of one per available
 #' track ("load all samples" is one action per track)
 #' @noRd

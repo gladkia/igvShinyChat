@@ -1,3 +1,5 @@
+# Assisted-by: Qwen (Alibaba), Claude Code (Anthropic)
+
 #' Apply validated actions to an igvShiny browser
 #'
 #' Plans the calls with .planActions (zoom and pan arithmetic in R), then
