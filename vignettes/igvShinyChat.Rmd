@@ -44,6 +44,7 @@ Bioconductor devel).
 ```{r install, eval=FALSE}
 if (!requireNamespace("BiocManager", quietly = TRUE))
     install.packages("BiocManager")
+BiocManager::install(version = "devel")
 BiocManager::install("igvShinyChat")
 ```
 
@@ -55,7 +56,7 @@ igvShiny widget, create an ellmer chat, and wire the two together with
 widget with — igvShiny does not expose it on the R side, so you supply it for
 the model's context.
 
-```{r minimal-app}
+```{r minimal-app, message=FALSE}
 library(shiny)
 library(igvShiny)
 library(igvShinyChat)
@@ -93,8 +94,8 @@ The chat object is cloned once per session, so concurrent users do not share
 conversation history. `igvChatServer()` also works inside a Shiny module: pass
 the namespaced widget id, `igvId = session$ns("igv")`.
 
-A runnable version of this app, including a track catalogue, ships in
-`inst/examples/app.R`.
+A fuller example, with a track catalogue, ships with the package:
+`system.file("examples", "app.R", package = "igvShinyChat")`.
 
 ## Choosing a model
 
@@ -171,7 +172,7 @@ to the model: ...") rather than failing silently or crashing the app.
 A track catalogue is a plain data frame; pass it as
 `igvChatServer(..., tracks = tracks)` and the user can ask for each entry by
 name ("load the 1000 Genomes sample"). This sample is aligned to GRCh37, so
-use it with an `hg19` browser, as `inst/examples/app.R` does:
+use it with an `hg19` browser, as the shipped example does:
 
 ```{r track-catalogue}
 tracks <- data.frame(
@@ -200,7 +201,7 @@ follow-up is dropped with a note in the chat.
 - Load tracks from local files, or track types without an igvShiny URL loader.
 - Invent tracks: a name that is not in the catalogue or the loaded list gets
   a clarifying question, and a URL the model made up is rejected — only URLs
-  you actually typed are fetched.
+  you typed and those in your catalogue are used.
 
 When a request is ambiguous (several tracks fit equally well), the chat asks
 which one you meant instead of guessing.

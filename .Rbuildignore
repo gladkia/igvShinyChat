@@ -1,6 +1,5 @@
 ^.*\.Rproj$
 ^\.Rproj\.user$
-^\.hermes-qwen-allowed$
 ^\.hermes$
 ^\.github$
 ^CLAUDE\.md$
