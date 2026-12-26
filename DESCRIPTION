@@ -11,8 +11,8 @@ Authors@R: c(
 Description: A chat panel for Shiny apps that embed an 'igvShiny' genome
     browser. Requests in plain language ("zoom in on BRCA1", "load the
     second sample") become validated 'igvShiny' calls. Works with any
-    model 'ellmer' can reach, including a local one, so no data has to
-    leave the host.
+    model 'ellmer' can reach, including a local one, which keeps the typed
+    requests on the host.
 License: MIT + file LICENSE
 URL: https://github.com/gladkia/igvShinyChat
 BugReports: https://github.com/gladkia/igvShinyChat/issues
