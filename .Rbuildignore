@@ -8,3 +8,4 @@
 ^BRIEF\.md$
 ^HERMES_REPORT\.md$
 ^_pkgdown\.yml$
+^dev$

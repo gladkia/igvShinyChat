@@ -10,6 +10,10 @@ The model proposes JSON actions; R parses, validates them against the real
 browser state (and your own words), computes all zoom/pan coordinates itself,
 and only then calls igvShiny. The model cannot invent track names or URLs.
 
+![The chat moves an igvShiny browser, loads a track, asks back about an unknown one](dev/film/demo.gif)
+
+*Live answers from Qwen4-35B running on a laptop; playback at 2x speed.*
+
 ## Install
 
 ```r

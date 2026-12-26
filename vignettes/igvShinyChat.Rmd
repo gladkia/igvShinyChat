@@ -18,6 +18,8 @@ that embed an [igvShiny](https://github.com/gladkia/igvShiny) genome browser.
 Requests in plain language — "go to BRCA1", "zoom out 2x", "load the variants
 from this URL" — become validated igvShiny calls.
 
+![The chat next to the browser, answered by a local model](chat.png){width=100%}
+
 The model never drives the browser directly. Each user message goes to an
 [ellmer](https://ellmer.tidyverse.org/) chat together with the current browser
 state; the model replies with a JSON list of actions. R then:

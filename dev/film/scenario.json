@@ -1,0 +1,167 @@
+{
+ "about": "igvShinyChat with a local model; real answers, not scripted. Recorded by nagraj.sh.",
+ "login": false,
+ "start": "about:blank",
+ "locale": "en-US",
+ "viewport": [
+  1280,
+  800
+ ],
+ "macros": {
+  "ask": [
+   {
+    "do": "until",
+    "js": "(window.__n = document.querySelector('.shiny-chat-messages-content').innerText.length, true)"
+   },
+   {
+    "do": "type",
+    "sel": ".shiny-chat-composer [contenteditable]",
+    "value": "{q}",
+    "delay": 45
+   },
+   {
+    "do": "click",
+    "sel": ".shiny-chat-btn-send",
+    "nav": false
+   },
+   {
+    "do": "until",
+    "js": "document.querySelector('.shiny-chat-messages-content').innerText.trim().length > window.__n + {len}",
+    "ms": 40000
+   },
+   {
+    "do": "wait",
+    "ms": "{ms}"
+   }
+  ]
+ },
+ "steps": [
+  {
+   "caption": "The model runs on this laptop. No cloud, no API key.",
+   "do": [
+    {
+     "do": "shell",
+     "cmd": "'{film}/machine.sh'",
+     "out": "{out}/machine.txt"
+    },
+    {
+     "do": "show",
+     "title": "local model",
+     "cmd_shown": "machine.sh",
+     "out": "{out}/machine.txt",
+     "ms": 4500
+    },
+    {
+     "do": "until",
+     "js": "(window.__capText = '', localStorage.removeItem('__cap'), window.__drawCap(), true)"
+    },
+    {
+     "do": "goto",
+     "path": "/"
+    },
+    {
+     "do": "until",
+     "js": "!!(document.getElementById('igv') && document.getElementById('igv').igvBrowser && document.getElementById('igv').igvBrowser.trackViews.length > 3)",
+     "ms": 60000
+    }
+   ],
+   "hold": 300,
+   "tail": 100
+  },
+  {
+   "caption": "igvShinyChat: talk to your genome browser.",
+   "do": [
+    {
+     "do": "wait",
+     "ms": 200
+    }
+   ],
+   "hold": 2500,
+   "tail": 300
+  },
+  {
+   "caption": "The model picks the actions, R does the math.",
+   "do": [
+    {
+     "do": "ask",
+     "q": "go to the APP gene and zoom out 2x",
+     "len": "46",
+     "ms": "3000"
+    }
+   ],
+   "hold": 1200,
+   "tail": 300
+  },
+  {
+   "caption": "It says \"Added\" when the browser has the track.",
+   "do": [
+    {
+     "do": "ask",
+     "q": "load the NA19240 reads",
+     "len": "34",
+     "ms": "3000"
+    }
+   ],
+   "hold": 1200,
+   "tail": 300
+  },
+  {
+   "caption": "Real sequencing reads, inside the APP gene.",
+   "do": [
+    {
+     "do": "ask",
+     "q": "show chr21:26,000,000-26,004,000",
+     "len": "44",
+     "ms": "3500"
+    }
+   ],
+   "hold": 1200,
+   "tail": 300
+  },
+  {
+   "caption": "No such track? It asks, it does not invent one.",
+   "do": [
+    {
+     "do": "ask",
+     "q": "load the tumor sample",
+     "len": "33",
+     "ms": "4500"
+    }
+   ],
+   "hold": 1200,
+   "tail": 300
+  },
+  {
+   "caption": "It moves the browser. It does not interpret data.",
+   "do": [
+    {
+     "do": "ask",
+     "q": "is this variant pathogenic?",
+     "len": "39",
+     "ms": "4500"
+    }
+   ],
+   "hold": 1200,
+   "tail": 300
+  },
+  {
+   "caption": "That is the whole app. Any ellmer model works.",
+   "do": [
+    {
+     "do": "shell",
+     "cmd": "cat '{film}/snippet.R'",
+     "out": "{out}/snippet.txt"
+    },
+    {
+     "do": "show",
+     "title": "app.R",
+     "cmd_shown": "cat app.R",
+     "out": "{out}/snippet.txt",
+     "ms": 7000
+    }
+   ],
+   "hold": 300,
+   "tail": 300
+  }
+ ]
+}
