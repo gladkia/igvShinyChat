@@ -199,6 +199,16 @@ igvChatServer <- function(id, igvId, chat, tracks = NULL,
     # The widget's ns is unknown here, so watch every candidate name at the
     # root session; .currentLocus picks the first one that carries a value.
     root <- session$rootScope()
+    # igvShiny reports no locus until the view first moves, so a zoom as the
+    # first request would have no window to start from: ask once the browser is
+    # there. igvReady carries the widget's id and fires again on a re-render.
+    # For an app that starts at a gene name igvShiny <= 1.11.24 answers with that
+    # name, not a window, and the first zoom still has to ask.
+    shiny::observeEvent(root$input[["igvReady"]], {
+        if (identical(root$input[["igvReady"]], igvId)) {
+            igvShiny::getGenomicRegion(session, igvId)
+        }
+    }, domain = root)
     shiny::observeEvent(.locusSignal(root, igvId), {
         entry <- pending()
         if (is.null(entry)) {
