@@ -14,9 +14,12 @@ and only then calls igvShiny. Invented track names and URLs are rejected.
 
 *Live answers from Qwen4-35B running on a laptop; playback at 2x speed.*
 
-The full demo (87 s):
+<details>
+<summary>Watch the full demo (87 s)</summary>
 
 https://github.com/user-attachments/assets/66d6d7b2-fb5b-4a55-9589-3ba82472ddf5
+
+</details>
 
 ## Install
 
