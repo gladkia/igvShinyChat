@@ -1,5 +1,3 @@
-# Assisted-by: Qwen (Alibaba), Claude Code (Anthropic)
-
 #' Parse model output into a list of actions
 #'
 #' Accepts the list produced by ellmer structured output (with or without the

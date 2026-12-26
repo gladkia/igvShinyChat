@@ -1,5 +1,3 @@
-# Assisted-by: Qwen (Alibaba), Claude Code (Anthropic)
-
 #' Chat panel UI for an igvShiny browser
 #'
 #' A shinychat panel that pairs with \code{\link{igvChatServer}}. Place it

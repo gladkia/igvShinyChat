@@ -1,5 +1,3 @@
-# Assisted-by: Qwen (Alibaba), Claude Code (Anthropic)
-
 #' Plan the igvShiny calls a validated action list would produce
 #'
 #' Pure function used by .applyActions and by the evaluation: zoom and pan

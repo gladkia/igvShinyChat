@@ -1,5 +1,3 @@
-# Assisted-by: Qwen (Alibaba), Claude Code (Anthropic)
-
 #' Read the current locus from igvShiny's region input event
 #'
 #' igvShiny's htmlwidgets JS emits the locus on

@@ -1,5 +1,3 @@
-# Assisted-by: Qwen (Alibaba), Claude Code (Anthropic)
-
 #' Internal helpers shared across igvShinyChat
 #'
 #' Small utilities used by the parser, the validator and the action applier.
