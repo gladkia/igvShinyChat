@@ -103,8 +103,8 @@ which are parsed and validated the same way.
 
 ### A local model first
 
-A local OpenAI-compatible server (llama.cpp, vLLM, LM Studio, ...) keeps
-everything on the host — no request content leaves the machine. Point
+With a local OpenAI-compatible server (llama.cpp, vLLM, LM Studio, ...) what
+you type and what the model answers stay on your machine. Point
 `chat_openai_compatible()` at it. Local servers typically need no key, but
 ellmer requires one, so the example sends a placeholder read from an
 environment variable:
@@ -126,8 +126,8 @@ Any hosted provider ellmer supports works the same way. Keep credentials in
 environment variables or a credentials helper, never in the app source:
 
 ```{r hosted-model, eval=FALSE}
-chat <- ellmer::chat_anthropic(model = "claude-sonnet-4-5")
-# or: chat <- ellmer::chat_openai(model = "gpt-4o")
+chat <- ellmer::chat_anthropic()   # ellmer's default model, or model = "..."
+# or: chat <- ellmer::chat_openai()
 ```
 
 ellmer's provider functions read their standard credential environment
@@ -142,7 +142,7 @@ to the model: ...") rather than failing silently or crashing the app.
 ## What the chat can do
 
 - **Navigate**: go to a gene symbol ("go to BRCA1"), a whole chromosome
-  ("show chr7"), a position ("chr7:55249071"), or a window
+  ("show chr7"), a position ("chr7:55181378"), or a window
   ("chr7:55019017-55211628"); thousands separators are understood.
 - **Zoom** in or out by a factor between 1.01 and 1000 ("zoom out 2x").
 - **Pan** left or right by up to 100 screen widths ("scroll right by one
@@ -192,7 +192,7 @@ follow-up is dropped with a note in the chat.
 ## What the chat cannot do
 
 - Change track display options (sorting, colors, heights, autoscale groups):
-  igvShiny has no API for these, so such requests are declined.
+  the chat has no actions for these, so such requests are declined.
 - Interpret data (e.g. clinical interpretation of variants): out of scope,
   declined as unsupported.
 - Load tracks from local files, or track types without an igvShiny URL loader.
@@ -216,11 +216,15 @@ On each message, the model receives:
 
 No alignment reads, variant calls or other track *content* are ever sent —
 only names, types, URLs and coordinates. Track data is fetched by the browser
-(igv.js) directly from the URLs, not by the model. With a local model, nothing
-leaves the host at all; with a hosted provider, the items above (including
-catalogue URLs and any URL you paste) go to that provider, plus the
+(igv.js) directly from the URLs, not by the model. With a local model, the
+items above stay on your machine; with a hosted provider, they go to that
+provider (including catalogue URLs and any URL you paste), plus the
 conversation history ellmer keeps for the session. Choose the provider
 accordingly.
+
+The genome browser itself uses the network whichever model you choose: igv.js
+fetches the reference genome and the tracks from their servers, and it looks
+up a gene name at igv.org.
 
 ## Session info
 

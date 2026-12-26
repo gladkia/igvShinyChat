@@ -4,7 +4,7 @@ Natural-language navigation for [igvShiny](https://github.com/gladkia/igvShiny)
 genome browsers. A chat panel for your Shiny app turns plain-language requests —
 "go to BRCA1", "zoom out 2x", "load the variants from this URL" — into validated
 igvShiny calls. Works with any model [ellmer](https://ellmer.tidyverse.org/) can
-reach, including a local one, so no data has to leave the host.
+reach, including a local one, so what you type can stay on your machine.
 
 The model proposes JSON actions; R parses, validates them against the real
 browser state (and your own words), computes all zoom/pan coordinates itself,
